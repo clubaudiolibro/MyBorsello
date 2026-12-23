@@ -1,0 +1,13 @@
+.gradle/
+build/
+local.properties
+*.iml
+.idea/
+.kotlin/
+# chiavi e dati veri non devono mai entrare nella repo
+*.p12
+*.jks
+*.keystore
+keystore.properties
+*backup*.json
+*.csv
