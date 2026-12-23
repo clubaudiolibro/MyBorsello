@@ -16,7 +16,8 @@ data class BackupFile(
 class BackupException(message: String) : Exception(message)
 
 object Backup {
-    const val FORMAT_VERSION = 1
+    /** 2: aggiunti i fondi, che le versioni precedenti dell'app non sanno leggere. */
+    const val FORMAT_VERSION = 2
     private const val APP = "MyBorsello"
 
     private val json = Json {

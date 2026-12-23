@@ -81,14 +81,18 @@ fun InvestmentDetailScreen(model: AppViewModel, state: UiState, nav: NavControll
 
         if (market) {
             investment.symbol?.let { Line("Titolo", "$it · ${investment.exchange.orEmpty()} · ${investment.currency.orEmpty()}") }
-            if (investment.kind == InvestmentKind.STOCK) {
+            if (investment.kind == InvestmentKind.STOCK || investment.kind == InvestmentKind.FUND) {
                 investment.quantity?.toBigDecimalOrNull()?.let { Line("Quote", Format.decimal(it)) }
             }
             quote?.priceEur?.toBigDecimalOrNull()?.let {
-                Line("Prezzo di una unità", Format.decimal(it.setScale(2, java.math.RoundingMode.HALF_UP)) + " €")
+                // il valore di una quota di un fondo ha di solito tre decimali
+                val scale = if (investment.kind == InvestmentKind.FUND) 3 else 2
+                Line("Prezzo di una unità", Format.decimal(it.setScale(scale, java.math.RoundingMode.HALF_UP)) + " €")
                 Line(if (quote.manual) "Scritto a mano" else "Ultimo prezzo", priceMoment(quote.priceTime, today))
             }
-            if (PriceRules.suggestManual(quote, System.currentTimeMillis())) {
+            if (investment.networkKey == null) {
+                Notice("Questo fondo non ha un prezzo automatico: scrivi il valore della quota quando vuoi aggiornarlo.")
+            } else if (PriceRules.suggestManual(quote, System.currentTimeMillis())) {
                 Notice("Non arrivano prezzi nuovi da più di 3 giorni. Puoi scrivere il prezzo a mano.")
             }
             SecondaryButton("Scrivi il prezzo a mano", Modifier.fillMaxWidth()) { writing = true }
