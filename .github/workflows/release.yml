@@ -1,8 +1,15 @@
 name: Release
 
+# Parte quando su main cambia versione.txt (prima riga: il numero, il resto: le novità),
+# oppure quando si crea un tag vX.Y.Z a mano.
 on:
   push:
+    branches: [main]
+    paths: [versione.txt]
     tags: ["v*.*.*"]
+
+concurrency:
+  group: release
 
 permissions:
   contents: write
@@ -13,13 +20,41 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+
+      - name: Versione da pubblicare
+        id: versione
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            version="${GITHUB_REF_NAME#v}"
+          else
+            version="$(head -n 1 versione.txt | tr -d '[:space:]')"
+          fi
+          if ! [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)$ ]]; then
+            echo "Numero di versione non valido: '$version'" >&2
+            exit 1
+          fi
+          # una versione già uscita con il suo APK non si rifà
+          pubblica=true
+          if [ "$GITHUB_REF_TYPE" != tag ] &&
+            gh release view "v$version" --json assets --jq '.assets[].name' 2>/dev/null | grep -q '\.apk$'; then
+            echo "La v$version è già pubblicata: niente da fare."
+            pubblica=false
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "pubblica=$pubblica" >> "$GITHUB_OUTPUT"
+
       - uses: actions/setup-java@v4
+        if: steps.versione.outputs.pubblica == 'true'
         with:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
+        if: steps.versione.outputs.pubblica == 'true'
 
       - name: Chiave di firma
+        if: steps.versione.outputs.pubblica == 'true'
         env:
           SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
           SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
@@ -32,26 +67,36 @@ jobs:
           printf '%s' "$SIGNING_KEYSTORE" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/myborsello.p12"
 
       - name: APK firmato
+        if: steps.versione.outputs.pubblica == 'true'
         env:
           SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
           SIGNING_STORE: ${{ runner.temp }}/myborsello.p12
+          VERSION: ${{ steps.versione.outputs.version }}
         run: |
-          version="${GITHUB_REF_NAME#v}"
-          IFS=. read -r major minor patch <<< "$version"
+          IFS=. read -r major minor patch <<< "$VERSION"
           ./gradlew :core:test :app:testDebugUnitTest :app:assembleRelease \
-            -PversionName="$version" -PversionCode="$((major * 10000 + minor * 100 + patch))"
+            -PversionName="$VERSION" -PversionCode="$((major * 10000 + minor * 100 + patch))"
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk "dist/MyBorsello-$GITHUB_REF_NAME.apk"
+          cp app/build/outputs/apk/release/app-release.apk "dist/MyBorsello-v$VERSION.apk"
 
       - name: Crea la Release
+        if: steps.versione.outputs.pubblica == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.versione.outputs.version }}
         run: |
+          tag="v$VERSION"
           # se la Release è stata creata dal sito esiste già: ci si allega solo l'APK
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" dist/*.apk --clobber
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" dist/*.apk --clobber
           else
-            gh release create "$GITHUB_REF_NAME" dist/*.apk \
-              --title "MyBorsello $GITHUB_REF_NAME" \
-              --notes "Scarica l'APK qui sotto dal telefono e aprilo per installare o aggiornare."
+            {
+              if [ "$(head -n 1 versione.txt | tr -d '[:space:]')" = "$VERSION" ]; then
+                tail -n +2 versione.txt
+                echo
+              fi
+              echo "Scarica l'APK qui sotto dal telefono e aprilo per installare o aggiornare."
+            } > "$RUNNER_TEMP/note.md"
+            gh release create "$tag" dist/*.apk --target "$GITHUB_SHA" \
+              --title "MyBorsello $tag" --notes-file "$RUNNER_TEMP/note.md"
           fi

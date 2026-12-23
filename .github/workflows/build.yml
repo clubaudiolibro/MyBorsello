@@ -18,6 +18,18 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Numero di versione aggiornato
+        # ogni merge che cambia l'app esce come versione nuova (vedi release.yml)
+        if: github.event_name == 'pull_request'
+        run: |
+          # HEAD è il merge di prova con main, HEAD^1 è main
+          if ! git diff --quiet HEAD^1 HEAD -- app core gradle '*.gradle.kts' gradle.properties &&
+            [ "$(git show HEAD^1:versione.txt 2>/dev/null | head -n 1)" = "$(head -n 1 versione.txt)" ]; then
+            echo "L'app è cambiata: aggiorna versione.txt (numero e novità)." >&2
+            exit 1
+          fi
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

@@ -44,7 +44,10 @@ sopra. GitHub non permette di rileggere i secret: conserva la tua copia del file
 
 ## Pubblicare una versione nuova
 
-Un tag `vX.Y.Z` fa compilare l'APK firmato e crea la Release. A ogni modifica su `main`
+Si cambia `versione.txt`: nella prima riga il numero nuovo (`X.Y.Z`), sotto le novità. Appena la modifica
+arriva su `main`, la Action **Release** compila l'APK firmato e crea da sola il tag e la Release.
+Ogni pull request che cambia l'app deve aggiornarlo, così esce come versione nuova subito dopo il merge.
+Creare a mano un tag `vX.Y.Z` o una Release dal sito funziona ancora. A ogni modifica su `main`
 la Action **Compila e verifica** esegue i test e prova l'APK su un telefono simulato.
 
 ## Come è fatta
