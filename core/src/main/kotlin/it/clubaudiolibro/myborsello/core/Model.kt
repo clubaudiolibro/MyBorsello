@@ -74,7 +74,7 @@ data class Occurrence(
     val movementId: Long? = null,
 )
 
-enum class InvestmentKind { BITCOIN, STOCK, BOND, OTHER }
+enum class InvestmentKind { BITCOIN, STOCK, BOND, OTHER, FUND }
 
 enum class Accrual { BIMONTHLY, YEARLY, AT_MATURITY }
 
@@ -115,11 +115,19 @@ data class Investment(
         get() = when (kind) {
             InvestmentKind.BITCOIN -> BITCOIN_KEY
             InvestmentKind.STOCK -> symbol
+            InvestmentKind.FUND -> symbol ?: fundKey(name)
             else -> null
         }
+
+    /** Chiave da chiedere alla rete: null per i fondi senza titolo, che hanno solo il prezzo scritto a mano. */
+    val networkKey: String?
+        get() = priceKey.takeUnless { kind == InvestmentKind.FUND && symbol == null }
 }
 
 const val BITCOIN_KEY = "BTC"
+
+/** Un fondo senza titolo ha il prezzo legato al nome: più acquisti dello stesso fondo lo condividono. */
+fun fundKey(name: String): String = "fondo:" + name.trim().lowercase()
 
 @Serializable
 data class PriceQuote(

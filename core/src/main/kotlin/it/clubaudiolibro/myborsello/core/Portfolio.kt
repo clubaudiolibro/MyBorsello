@@ -24,7 +24,7 @@ object Portfolio {
         val paid = investment.paidCents
         val manual = investment.manualValueCents
         return when (investment.kind) {
-            InvestmentKind.BITCOIN, InvestmentKind.STOCK -> {
+            InvestmentKind.BITCOIN, InvestmentKind.STOCK, InvestmentKind.FUND -> {
                 val quantity = investment.quantity?.toBigDecimalOrNull()
                 val price = quote?.priceEur?.toBigDecimalOrNull()
                 if (quantity == null || price == null || price.signum() <= 0) {

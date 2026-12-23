@@ -73,6 +73,7 @@ fun subtitle(v: Valued): String {
     return when (inv.kind) {
         InvestmentKind.BITCOIN -> (inv.quantity?.toBigDecimalOrNull()?.let(Format::decimal) ?: "") + " BTC"
         InvestmentKind.STOCK -> inv.exchange?.takeIf { it.isNotBlank() } ?: inv.symbol.orEmpty()
+        InvestmentKind.FUND -> (inv.quantity?.toBigDecimalOrNull()?.let(Format::decimal) ?: "") + " quote"
         InvestmentKind.BOND -> inv.bond?.let {
             "${it.years} anni, fino al ${Bonds.maturity(inv.date, it).year}"
         } ?: "Buono"
@@ -129,7 +130,7 @@ fun InvestmentsScreen(model: AppViewModel, state: UiState, nav: NavController) {
             }
             if (data.investments.isEmpty()) {
                 item {
-                    EmptyState("Aggiungi Bitcoin, azioni, ETF, buoni postali o un libretto.", "Nuovo acquisto") {
+                    EmptyState("Aggiungi Bitcoin, azioni, ETF, fondi, buoni postali o un libretto.", "Nuovo acquisto") {
                         nav.navigate(Routes.editInvestment())
                     }
                 }
@@ -154,7 +155,7 @@ fun InvestmentsScreen(model: AppViewModel, state: UiState, nav: NavController) {
                 if (values.any { it.investment.priceKey != null }) {
                     item {
                         Text(
-                            "Il guadagno di Bitcoin e azioni è al lordo delle tasse.",
+                            "Il guadagno di Bitcoin, azioni e fondi è al lordo delle tasse.",
                             Modifier.padding(horizontal = Marea.margin, vertical = 12.dp),
                             style = Type.caption.copy(color = Marea.textDim),
                         )
@@ -168,8 +169,9 @@ fun InvestmentsScreen(model: AppViewModel, state: UiState, nav: NavController) {
 @Composable
 private fun InvestmentRow(v: Valued, spark: List<Long>, now: Long, onClick: () -> Unit) {
     val large = LocalDensity.current.fontScale > 1.3f
-    val stale = v.investment.priceKey != null && PriceRules.suggestManual(v.quote, now)
-    val needsValue = !v.priced && v.investment.kind == InvestmentKind.BOND
+    val fund = v.investment.kind == InvestmentKind.FUND
+    val stale = v.investment.networkKey != null && PriceRules.suggestManual(v.quote, now)
+    val needsValue = !v.priced && !stale && (fund || v.investment.kind == InvestmentKind.BOND)
     Column(Modifier.clickable(onClick = onClick).padding(horizontal = Marea.margin)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -186,7 +188,11 @@ private fun InvestmentRow(v: Valued, spark: List<Long>, now: Long, onClick: () -
             Column(Modifier.widthIn(min = 92.dp), horizontalAlignment = Alignment.End) {
                 Text(Format.euro(v.valueCents, symbol = false), style = Type.body.tabular())
                 Text(
-                    if (v.priced) Format.percent(v.gainPercent) else "in attesa",
+                    when {
+                        !v.priced -> "in attesa"
+                        fund -> gainText(v.gainCents, v.gainPercent)
+                        else -> Format.percent(v.gainPercent)
+                    },
                     style = Type.caption.copy(
                         color = if (v.priced) gainColor(v.gainCents) else Marea.textDim,
                         fontWeight = FontWeight.SemiBold,

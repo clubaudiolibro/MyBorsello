@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,6 +38,8 @@ import it.clubaudiolibro.myborsello.ui.components.SubScreen
 import it.clubaudiolibro.myborsello.ui.components.SwitchRow
 import it.clubaudiolibro.myborsello.ui.theme.Marea
 import it.clubaudiolibro.myborsello.ui.theme.Type
+import java.math.BigDecimal
+import java.math.RoundingMode
 import java.time.LocalDate
 import kotlinx.coroutines.launch
 
@@ -69,6 +72,15 @@ fun InvestmentEditScreen(model: AppViewModel, state: UiState, nav: NavController
         mutableStateOf(existing?.manualValueCents?.let { Format.euro(it, symbol = false) } ?: "")
     }
 
+    // il valore della quota scritto a mano, solo per i fondi senza prezzo automatico
+    val savedQuote = remember(id) {
+        existing?.takeIf { it.kind == InvestmentKind.FUND && it.symbol == null }
+            ?.priceKey?.let { key -> data.quotes.firstOrNull { it.symbol == key } }
+    }
+    val savedPrice = savedQuote?.priceEur?.toBigDecimalOrNull()
+    var unitPrice by rememberSaveable { mutableStateOf(savedPrice?.let(Format::decimal) ?: "") }
+    val unit = Format.parseDecimal(unitPrice)?.takeIf { it.signum() > 0 }
+
     val cents = Format.parseCents(paid)?.takeIf { it > 0 }
     val number = Format.parseDecimal(quantity)?.takeIf { it.signum() > 0 && it.scale() <= 8 }
     val duration = years.toIntOrNull()?.takeIf { it in 1..MAX_YEARS }
@@ -79,6 +91,7 @@ fun InvestmentEditScreen(model: AppViewModel, state: UiState, nav: NavController
     val valid = cents != null && when (kind) {
         InvestmentKind.BITCOIN -> number != null
         InvestmentKind.STOCK -> number != null && symbol != null
+        InvestmentKind.FUND -> name.isNotBlank() && number != null && (symbol != null || unitPrice.isBlank() || unit != null)
         InvestmentKind.BOND -> name.isNotBlank() && duration != null && months != null &&
             (indexed || yearRates.all { it.isNotEmpty() }) && (current.isBlank() || currentCents != null)
         InvestmentKind.OTHER -> name.isNotBlank() && (current.isBlank() || currentCents != null)
@@ -87,27 +100,35 @@ fun InvestmentEditScreen(model: AppViewModel, state: UiState, nav: NavController
     fun save() {
         if (!valid) return
         val manual = if (kind == InvestmentKind.BOND || kind == InvestmentKind.OTHER) currentCents else null
-        model.saveInvestment(
-            Investment(
-                id = existing?.id ?: 0,
-                kind = kind,
-                name = if (kind == InvestmentKind.BITCOIN) name.trim().ifBlank { "Bitcoin" } else name.trim(),
-                paidCents = cents!!,
-                date = LocalDate.parse(date),
-                fromAccount = fromAccount,
-                symbol = symbol.takeIf { kind == InvestmentKind.STOCK },
-                exchange = exchange.takeIf { kind == InvestmentKind.STOCK },
-                currency = currency.takeIf { kind == InvestmentKind.STOCK },
-                quantity = number?.toPlainString()?.takeIf { kind == InvestmentKind.BITCOIN || kind == InvestmentKind.STOCK },
-                bond = if (kind == InvestmentKind.BOND) {
-                    BondTerms(duration!!, yearRates.filter { it.isNotEmpty() }, months!!, accrual, indexed)
-                } else null,
-                manualValueCents = manual,
-                manualValueDate = manual?.let {
-                    if (it == existing?.manualValueCents) existing.manualValueDate else state.today
-                },
-            ),
+        val traded = kind == InvestmentKind.STOCK || kind == InvestmentKind.FUND
+        val saved = Investment(
+            id = existing?.id ?: 0,
+            kind = kind,
+            name = if (kind == InvestmentKind.BITCOIN) name.trim().ifBlank { "Bitcoin" } else name.trim(),
+            paidCents = cents!!,
+            date = LocalDate.parse(date),
+            fromAccount = fromAccount,
+            symbol = symbol.takeIf { traded },
+            exchange = exchange.takeIf { traded },
+            currency = currency.takeIf { traded },
+            quantity = number?.toPlainString()?.takeIf { kind == InvestmentKind.BITCOIN || traded },
+            bond = if (kind == InvestmentKind.BOND) {
+                BondTerms(duration!!, yearRates.filter { it.isNotEmpty() }, months!!, accrual, indexed)
+            } else null,
+            manualValueCents = manual,
+            manualValueDate = manual?.let {
+                if (it == existing?.manualValueCents) existing.manualValueDate else state.today
+            },
         )
+        model.saveInvestment(saved)
+        if (kind == InvestmentKind.FUND && symbol == null && unit != null) {
+            val key = saved.priceKey!!
+            when {
+                savedQuote == null || savedPrice?.compareTo(unit) != 0 -> model.setManualPrice(key, unit)
+                // stesso prezzo ma nome nuovo: resta anche la data in cui era stato scritto
+                savedQuote.symbol != key -> model.saveQuote(savedQuote.copy(symbol = key))
+            }
+        }
         nav.popBackStack()
     }
 
@@ -120,10 +141,10 @@ fun InvestmentEditScreen(model: AppViewModel, state: UiState, nav: NavController
             Choice(
                 listOf(
                     InvestmentKind.BITCOIN to "Bitcoin", InvestmentKind.STOCK to "Azioni o ETF",
-                    InvestmentKind.BOND to "Buono postale", InvestmentKind.OTHER to "Altro",
+                    InvestmentKind.FUND to "Fondo", InvestmentKind.BOND to "Buono postale", InvestmentKind.OTHER to "Altro",
                 ),
                 kind,
-            ) { kind = it; name = "" }
+            ) { kind = it; name = ""; symbol = null }
         }
         when (kind) {
             InvestmentKind.BITCOIN -> Field(quantity, { quantity = it }, "Quantità di bitcoin (fino a 8 decimali)", number = true, error = quantity.isNotBlank() && number == null)
@@ -135,6 +156,34 @@ fun InvestmentEditScreen(model: AppViewModel, state: UiState, nav: NavController
                     currency = it.currency
                 }
                 Field(quantity, { quantity = it }, "Numero di quote", number = true, error = quantity.isNotBlank() && number == null)
+            }
+            InvestmentKind.FUND -> {
+                Field(name, { name = it }, "Nome del fondo")
+                Field(quantity, { quantity = it }, "Numero di quote", number = true, error = quantity.isNotBlank() && number == null)
+                Text(
+                    "Prezzo automatico, facoltativo. Se l'ISIN non dà risultati prova con il nome.",
+                    style = Type.caption.copy(color = Marea.textDim),
+                )
+                TitleSearch(model, symbol?.let { "$it · ${exchange.orEmpty()} · ${currency.orEmpty()}" }) {
+                    symbol = it.symbol
+                    if (name.isBlank()) name = it.name
+                    exchange = it.exchange
+                    currency = it.currency
+                }
+                val chosen = symbol
+                if (chosen != null) {
+                    FundPriceCheck(model, chosen, number)
+                    SecondaryButton("Togli il prezzo automatico", Modifier.fillMaxWidth()) {
+                        symbol = null
+                        exchange = null
+                        currency = null
+                    }
+                } else {
+                    Field(
+                        unitPrice, { unitPrice = it }, "Valore di una quota in euro (facoltativo)",
+                        number = true, error = unitPrice.isNotBlank() && unit == null,
+                    )
+                }
             }
             InvestmentKind.BOND -> Field(name, { name = it }, "Nome o serie, es. TF120A250624")
             InvestmentKind.OTHER -> Field(name, { name = it }, "Nome, es. Libretto postale")
@@ -175,6 +224,31 @@ fun InvestmentEditScreen(model: AppViewModel, state: UiState, nav: NavController
             fromAccount,
         ) { fromAccount = it }
     }
+}
+
+/** Dello stesso fondo esistono più classi con prezzi diversi: si mostra il prezzo trovato, da confrontare con la banca. */
+@Composable
+private fun FundPriceCheck(model: AppViewModel, symbol: String, quantity: BigDecimal?) {
+    var loading by remember(symbol) { mutableStateOf(true) }
+    var price by remember(symbol) { mutableStateOf<BigDecimal?>(null) }
+    LaunchedEffect(symbol) {
+        price = model.priceInEuro(symbol)
+        loading = false
+    }
+    val found = price
+    Text(
+        when {
+            loading -> "Leggo il prezzo…"
+            found == null -> "Il prezzo non arriva: controlla la rete o scegli un altro titolo."
+            else -> {
+                val value = quantity?.let { Format.euro(it.multiply(found).movePointRight(2).setScale(0, RoundingMode.HALF_UP).toLong()) }
+                "Una quota vale ${Format.decimal(found.setScale(3, RoundingMode.HALF_UP))} €" +
+                    (value?.let { ", in tutto $it" } ?: "") +
+                    ". Se è lontano da quello della tua banca, è un'altra classe del fondo: scegline una diversa."
+            }
+        },
+        style = Type.caption.copy(color = Marea.textDim),
+    )
 }
 
 /** La ricerca per nome, simbolo o ISIN, con borsa e valuta per scegliere quello giusto. */

@@ -19,6 +19,7 @@ class BackupTest {
                 bond = BondTerms(2, listOf("0.75", "1.25"), 12, Accrual.YEARLY),
                 manualValueCents = 101_000, manualValueDate = day("2026-03-01"),
             ),
+            Investment(3, InvestmentKind.FUND, "Fondo Prova", 100_000, day("2026-01-05"), false, quantity = "12.345"),
         ),
         quotes = listOf(PriceQuote("BTC", "55555.55", 1, 2, manual = true)),
         history = listOf(ValueSnapshot(1, day("2026-01-05"), 51_000, 50_000)),
@@ -33,8 +34,15 @@ class BackupTest {
     fun fileRovinati() {
         assertFailsWith<BackupException> { Backup.decode("ciao") }
         assertFailsWith<BackupException> { Backup.decode("{}") }
-        assertFailsWith<BackupException> { Backup.decode(Backup.encode(full, 1).replace("\"formatVersion\": 1", "\"formatVersion\": 99")) }
+        assertFailsWith<BackupException> { Backup.decode(Backup.encode(full, 1).replace("\"formatVersion\": ${Backup.FORMAT_VERSION}", "\"formatVersion\": 99")) }
         assertFailsWith<BackupException> { Backup.decode(Backup.encode(full.copy(categories = emptyList()), 1)) }
+    }
+
+    @Test
+    fun leggeIlFormatoPrecedente() {
+        val old = full.copy(investments = full.investments.filter { it.kind != InvestmentKind.FUND })
+        val text = Backup.encode(old, 1).replace("\"formatVersion\": ${Backup.FORMAT_VERSION}", "\"formatVersion\": 1")
+        assertEquals(old, Backup.decode(text))
     }
 
     @Test

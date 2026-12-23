@@ -117,7 +117,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             refreshLock.withLock {
                 val data = ledger.load()
-                val symbols = data.investments.mapNotNull { it.priceKey }
+                val symbols = data.investments.mapNotNull { it.networkKey }
                 if (symbols.isEmpty()) return@withLock
                 _state.value = _state.value.copy(refreshing = true)
                 try {
@@ -133,6 +133,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Verso la rete va solo il testo cercato. */
     suspend fun search(text: String): List<TitleMatch>? = yahoo.search(text)
+
+    /** Il prezzo di oggi in euro, per controllarlo prima di salvare. */
+    suspend fun priceInEuro(symbol: String): BigDecimal? = yahoo.latest(symbol)?.priceEur
 
     fun showMonth(month: YearMonth) {
         _state.value = _state.value.copy(month = month, categoryFilter = null)
@@ -211,6 +214,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val now = clock()
         ledger.saveQuotes(listOf(PriceQuote(symbol, price.toPlainString(), now, now, manual = true)))
     }
+
+    /** Salva un prezzo già completo, per esempio quando un fondo cambia nome. */
+    fun saveQuote(quote: PriceQuote) = run { ledger.saveQuotes(listOf(quote)) }
 
     private companion object {
         const val LOCK_AFTER = 60_000L
