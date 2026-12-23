@@ -1,0 +1,5 @@
+<resources>
+    <!-- lo sfondo di Marea, usato prima che compaia l'interfaccia (vedi ui/theme/Theme.kt) -->
+    <color name="background">#0A1D22</color>
+    <color name="accent">#FFB38A</color>
+</resources>
