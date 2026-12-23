@@ -50,6 +50,9 @@ import it.clubaudiolibro.myborsello.AppViewModel
 import it.clubaudiolibro.myborsello.ui.components.AppIcons
 import it.clubaudiolibro.myborsello.ui.components.FitText
 import it.clubaudiolibro.myborsello.ui.screens.CategoriesScreen
+import it.clubaudiolibro.myborsello.ui.screens.InvestmentDetailScreen
+import it.clubaudiolibro.myborsello.ui.screens.InvestmentEditScreen
+import it.clubaudiolibro.myborsello.ui.screens.InvestmentsScreen
 import it.clubaudiolibro.myborsello.ui.screens.LockScreen
 import it.clubaudiolibro.myborsello.ui.screens.MovementEditScreen
 import it.clubaudiolibro.myborsello.ui.screens.MovementsScreen
@@ -118,13 +121,13 @@ fun AppRoot(model: AppViewModel, hasScreenLock: () -> Boolean, authenticate: (()
                 val id = listOf(navArgument("id") { type = NavType.LongType })
                 composable(Routes.MOVEMENTS) { MovementsScreen(model, state, nav) }
                 composable(Routes.PERIODICS) { PeriodicsScreen(state, nav) }
-                composable(Routes.INVESTMENTS) {}
+                composable(Routes.INVESTMENTS) { InvestmentsScreen(model, state, nav) }
                 composable(Routes.OTHER) { CategoriesScreen(model, state, nav) }
                 composable(Routes.CATEGORIES) { CategoriesScreen(model, state, nav) }
                 composable("movimento/{id}", id) { MovementEditScreen(model, state, nav, it.arguments!!.getLong("id")) }
                 composable("periodico/{id}", id) { PeriodicEditScreen(model, state, nav, it.arguments!!.getLong("id")) }
-                composable("dettaglio/{id}", id) {}
-                composable("acquisto/{id}", id) {}
+                composable("dettaglio/{id}", id) { InvestmentDetailScreen(model, state, nav, it.arguments!!.getLong("id")) }
+                composable("acquisto/{id}", id) { InvestmentEditScreen(model, state, nav, it.arguments!!.getLong("id")) }
             }
             Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding()) {
                 SnackbarHost(snackbar) { Snackbar(it, shape = Marea.cardShape) }
