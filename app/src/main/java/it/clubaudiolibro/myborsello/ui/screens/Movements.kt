@@ -57,6 +57,7 @@ import it.clubaudiolibro.myborsello.ui.components.Dialog
 import it.clubaudiolibro.myborsello.ui.components.EmptyState
 import it.clubaudiolibro.myborsello.ui.components.Field
 import it.clubaudiolibro.myborsello.ui.components.FitText
+import it.clubaudiolibro.myborsello.ui.components.Notice
 import it.clubaudiolibro.myborsello.ui.components.PrimaryButton
 import it.clubaudiolibro.myborsello.ui.components.SecondaryButton
 import it.clubaudiolibro.myborsello.ui.components.barSpace
@@ -68,7 +69,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 
 @Composable
-fun MovementsScreen(model: AppViewModel, state: UiState, nav: NavController) {
+fun MovementsScreen(model: AppViewModel, state: UiState, backup: BackupActions, nav: NavController) {
     val data = state.data ?: return
     val month = state.month
     val today = state.today
@@ -96,6 +97,9 @@ fun MovementsScreen(model: AppViewModel, state: UiState, nav: NavController) {
                     Icon(AppIcons.next, "Mese successivo", Modifier.size(20.dp))
                 }
             }
+        }
+        backup.overdueNotice?.let { notice ->
+            item { Notice(notice, Modifier.padding(horizontal = Marea.margin, vertical = 4.dp)) }
         }
         item {
             Column(Modifier.padding(horizontal = Marea.margin, vertical = 8.dp)) {
