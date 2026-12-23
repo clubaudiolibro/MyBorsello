@@ -57,8 +57,10 @@ import it.clubaudiolibro.myborsello.ui.screens.LockScreen
 import it.clubaudiolibro.myborsello.ui.screens.MovementEditScreen
 import it.clubaudiolibro.myborsello.ui.screens.MovementsScreen
 import it.clubaudiolibro.myborsello.ui.screens.OnboardingScreen
+import it.clubaudiolibro.myborsello.ui.screens.OtherScreen
 import it.clubaudiolibro.myborsello.ui.screens.PeriodicEditScreen
 import it.clubaudiolibro.myborsello.ui.screens.PeriodicsScreen
+import it.clubaudiolibro.myborsello.ui.screens.rememberBackupActions
 import it.clubaudiolibro.myborsello.ui.theme.Marea
 import it.clubaudiolibro.myborsello.ui.theme.Type
 
@@ -83,6 +85,8 @@ fun AppRoot(model: AppViewModel, hasScreenLock: () -> Boolean, authenticate: (()
     val unlocked by model.unlocked.collectAsStateWithLifecycle()
     val nav = rememberNavController()
     val snackbar = remember { SnackbarHostState() }
+    // qui in alto, così un file o un permesso scelto arriva anche se nel frattempo l'app si è bloccata
+    val backup = rememberBackupActions(model)
 
     LaunchedEffect(Unit) {
         model.messageFlow.collect { message ->
@@ -119,10 +123,10 @@ fun AppRoot(model: AppViewModel, hasScreenLock: () -> Boolean, authenticate: (()
             val route = entry?.destination?.route
             NavHost(nav, startDestination = Routes.MOVEMENTS, Modifier.fillMaxSize()) {
                 val id = listOf(navArgument("id") { type = NavType.LongType })
-                composable(Routes.MOVEMENTS) { MovementsScreen(model, state, nav) }
+                composable(Routes.MOVEMENTS) { MovementsScreen(model, state, backup, nav) }
                 composable(Routes.PERIODICS) { PeriodicsScreen(state, nav) }
                 composable(Routes.INVESTMENTS) { InvestmentsScreen(model, state, nav) }
-                composable(Routes.OTHER) { CategoriesScreen(model, state, nav) }
+                composable(Routes.OTHER) { OtherScreen(model, state, backup, nav, authenticate, hasScreenLock) }
                 composable(Routes.CATEGORIES) { CategoriesScreen(model, state, nav) }
                 composable("movimento/{id}", id) { MovementEditScreen(model, state, nav, it.arguments!!.getLong("id")) }
                 composable("periodico/{id}", id) { PeriodicEditScreen(model, state, nav, it.arguments!!.getLong("id")) }
