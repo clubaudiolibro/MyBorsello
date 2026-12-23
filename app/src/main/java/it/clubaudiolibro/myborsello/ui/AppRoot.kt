@@ -54,6 +54,8 @@ import it.clubaudiolibro.myborsello.ui.screens.LockScreen
 import it.clubaudiolibro.myborsello.ui.screens.MovementEditScreen
 import it.clubaudiolibro.myborsello.ui.screens.MovementsScreen
 import it.clubaudiolibro.myborsello.ui.screens.OnboardingScreen
+import it.clubaudiolibro.myborsello.ui.screens.PeriodicEditScreen
+import it.clubaudiolibro.myborsello.ui.screens.PeriodicsScreen
 import it.clubaudiolibro.myborsello.ui.theme.Marea
 import it.clubaudiolibro.myborsello.ui.theme.Type
 
@@ -115,12 +117,12 @@ fun AppRoot(model: AppViewModel, hasScreenLock: () -> Boolean, authenticate: (()
             NavHost(nav, startDestination = Routes.MOVEMENTS, Modifier.fillMaxSize()) {
                 val id = listOf(navArgument("id") { type = NavType.LongType })
                 composable(Routes.MOVEMENTS) { MovementsScreen(model, state, nav) }
-                composable(Routes.PERIODICS) {}
+                composable(Routes.PERIODICS) { PeriodicsScreen(state, nav) }
                 composable(Routes.INVESTMENTS) {}
                 composable(Routes.OTHER) { CategoriesScreen(model, state, nav) }
                 composable(Routes.CATEGORIES) { CategoriesScreen(model, state, nav) }
                 composable("movimento/{id}", id) { MovementEditScreen(model, state, nav, it.arguments!!.getLong("id")) }
-                composable("periodico/{id}", id) {}
+                composable("periodico/{id}", id) { PeriodicEditScreen(model, state, nav, it.arguments!!.getLong("id")) }
                 composable("dettaglio/{id}", id) {}
                 composable("acquisto/{id}", id) {}
             }
