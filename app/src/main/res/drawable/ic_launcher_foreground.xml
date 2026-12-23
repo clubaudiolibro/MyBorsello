@@ -1,11 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <!-- una curva che risale, con il punto di oggi -->
-    <path android:strokeColor="#FFB38A" android:strokeWidth="6" android:strokeLineCap="round"
-        android:pathData="M28,62C34,62 38,70 45,70C54,70 55,44 64,44C69,44 72,46 77,42" />
-    <path android:fillColor="#0A1D22" android:strokeColor="#FFB38A" android:strokeWidth="4"
-        android:pathData="M77,35a7,7 0 1,1 -0.1,0z" />
-    <path android:strokeColor="#8FE0D0" android:strokeWidth="5" android:strokeLineCap="round"
-        android:pathData="M32,80L76,80" />
+    <!-- un portamonete a scatto con una linea che sale. La linea e la fessura sono veri fori,
+         così l'icona funziona anche in versione a tema (monochrome) -->
+    <path android:fillColor="@color/icon_foreground"
+        android:pathData="M45.81,35.60a3.86,3.86 0 1,1 7.73,0a3.86,3.86 0 1,1 -7.73,0ZM54.46,35.60a3.86,3.86 0 1,1 7.73,0a3.86,3.86 0 1,1 -7.73,0Z" />
+    <path android:fillColor="@color/icon_foreground" android:fillType="evenOdd"
+        android:pathData="M70.98,53.99C72.75,57.25 77,60.02 77,65.5C77,72.86 67.8,76.08 54,76.08C40.2,76.08 31,72.86 31,65.5C31,60.02 35.25,57.25 37.02,53.99Q44.07,49.77 54,49.77Q63.93,49.77 70.98,53.99ZM37.65,50.71C40.3,35.93 67.7,35.93 70.35,50.71Q63.33,47.19 54,47.19Q44.67,47.19 37.65,50.71ZM41.2,67.88Q40.94,68.14 40.8,68.48Q40.66,68.81 40.66,69.18Q40.66,69.55 40.8,69.88Q40.94,70.22 41.2,70.48Q41.46,70.74 41.8,70.88Q42.13,71.02 42.5,71.02Q42.87,71.02 43.2,70.88Q43.54,70.74 43.8,70.48L50.01,64.28L55.16,68.33Q55.42,68.53 55.74,68.63Q56.06,68.73 56.39,68.72Q56.72,68.7 57.02,68.57Q57.33,68.44 57.57,68.21L66.77,59.47Q67.03,59.22 67.18,58.89Q67.33,58.55 67.34,58.19Q67.35,57.82 67.22,57.48Q67.09,57.14 66.83,56.87Q66.58,56.61 66.25,56.46Q65.91,56.31 65.55,56.3Q65.18,56.29 64.84,56.42Q64.5,56.55 64.23,56.81L56.19,64.45L51,60.37Q50.73,60.16 50.41,60.06Q50.09,59.96 49.75,59.98Q49.41,60 49.11,60.14Q48.8,60.28 48.56,60.52Z" />
 </vector>
