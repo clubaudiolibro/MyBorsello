@@ -49,6 +49,7 @@ import androidx.navigation.navArgument
 import it.clubaudiolibro.myborsello.AppViewModel
 import it.clubaudiolibro.myborsello.ui.components.AppIcons
 import it.clubaudiolibro.myborsello.ui.components.FitText
+import it.clubaudiolibro.myborsello.ui.screens.CategoriesScreen
 import it.clubaudiolibro.myborsello.ui.screens.LockScreen
 import it.clubaudiolibro.myborsello.ui.screens.MovementEditScreen
 import it.clubaudiolibro.myborsello.ui.screens.MovementsScreen
@@ -116,8 +117,8 @@ fun AppRoot(model: AppViewModel, hasScreenLock: () -> Boolean, authenticate: (()
                 composable(Routes.MOVEMENTS) { MovementsScreen(model, state, nav) }
                 composable(Routes.PERIODICS) {}
                 composable(Routes.INVESTMENTS) {}
-                composable(Routes.OTHER) {}
-                composable(Routes.CATEGORIES) {}
+                composable(Routes.OTHER) { CategoriesScreen(model, state, nav) }
+                composable(Routes.CATEGORIES) { CategoriesScreen(model, state, nav) }
                 composable("movimento/{id}", id) { MovementEditScreen(model, state, nav, it.arguments!!.getLong("id")) }
                 composable("periodico/{id}", id) {}
                 composable("dettaglio/{id}", id) {}
