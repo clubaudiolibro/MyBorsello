@@ -9,6 +9,7 @@ import it.clubaudiolibro.myborsello.core.Defaults
 import it.clubaudiolibro.myborsello.core.Due
 import it.clubaudiolibro.myborsello.core.Investment
 import it.clubaudiolibro.myborsello.core.Movement
+import it.clubaudiolibro.myborsello.core.MovementType
 import it.clubaudiolibro.myborsello.core.Periodic
 import it.clubaudiolibro.myborsello.core.Periodics
 import it.clubaudiolibro.myborsello.core.PriceQuote
@@ -57,10 +58,14 @@ class Ledger(private val db: LedgerDatabase) {
 
     suspend fun deleteMovement(id: Long) = dao.deleteMovement(id)
 
-    suspend fun saveCategory(category: Category) = dao.saveCategory(category.toRow())
+    suspend fun saveCategory(category: Category) {
+        dao.saveCategory(category.toRow())
+    }
 
-    suspend fun saveCategories(categories: List<Category>) = db.withTransaction {
-        categories.forEach { dao.saveCategory(it.toRow()) }
+    /** Crea una categoria in fondo alle altre e restituisce il suo id. */
+    suspend fun addCategory(type: MovementType, name: String, color: String): Long = db.withTransaction {
+        val position = dao.categories().filter { it.type == type.name }.maxOfOrNull { it.position + 1 } ?: 0
+        dao.saveCategory(Category(0, type, name, color, position).toRow())
     }
 
     /** Elimina una categoria spostando prima i suoi movimenti e periodici in [moveTo]. */

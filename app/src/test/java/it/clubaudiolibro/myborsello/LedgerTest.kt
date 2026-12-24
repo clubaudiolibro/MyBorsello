@@ -89,6 +89,16 @@ class LedgerTest {
     }
 
     @Test
+    fun unaCategoriaNuovaRestituisceIlSuoId() = runBlocking {
+        fill()
+        val id = ledger.addCategory(MovementType.OUT, "Animali", "#FFB38A")
+        val data = ledger.load()
+        assertEquals("Animali", data.categories.single { it.id == id }.name)
+        assertEquals(listOf("Altro", "Animali", "Bollette"), data.categoriesOf(MovementType.OUT).take(3).map { it.name })
+        assertEquals(1L, data.defaultCategory(MovementType.OUT)?.id)
+    }
+
+    @Test
     fun eliminareUnaCategoriaSpostaIMovimenti() = runBlocking {
         fill()
         ledger.deleteCategory(1, 2)

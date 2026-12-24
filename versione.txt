@@ -1,3 +1,3 @@
-1.1.1
+1.1.3
 
-Novità: i fondi si trovano anche con il codice ISIN, con il valore della quota esatto.
+Novità: le categorie sono in ordine alfabetico e se ne può creare una nuova direttamente dalla pagina di un'entrata, di un'uscita o di una voce periodica.

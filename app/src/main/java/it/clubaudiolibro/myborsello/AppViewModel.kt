@@ -192,19 +192,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun saveCategory(category: Category) = run { ledger.saveCategory(category) }
 
-    fun addCategory(type: MovementType, name: String, color: String) = run {
-        val position = ledger.load().categories.filter { it.type == type }.maxOfOrNull { it.position + 1 } ?: 0
-        ledger.saveCategory(Category(0, type, name, color, position))
-    }
-
-    fun moveCategory(category: Category, up: Boolean) = run {
-        val list = ledger.load().categories.filter { it.type == category.type }.toMutableList()
-        val from = list.indexOfFirst { it.id == category.id }
-        val to = if (up) from - 1 else from + 1
-        if (from >= 0 && to in list.indices) {
-            list.add(to, list.removeAt(from))
-            ledger.saveCategories(list.mapIndexed { i, c -> c.copy(position = i) })
-        }
+    /** [onAdded] riceve l'id della categoria appena creata. */
+    fun addCategory(type: MovementType, name: String, color: String, onAdded: (Long) -> Unit = {}) = run {
+        onAdded(ledger.addCategory(type, name, color))
     }
 
     fun deleteCategory(id: Long, moveTo: Long) = run {

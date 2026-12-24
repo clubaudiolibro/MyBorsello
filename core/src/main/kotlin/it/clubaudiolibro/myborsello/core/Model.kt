@@ -1,6 +1,8 @@
 package it.clubaudiolibro.myborsello.core
 
+import java.text.Collator
 import java.time.LocalDate
+import java.util.Locale
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.descriptors.PrimitiveKind
@@ -168,4 +170,14 @@ data class Dataset(
     val investments: List<Investment> = emptyList(),
     val quotes: List<PriceQuote> = emptyList(),
     val history: List<ValueSnapshot> = emptyList(),
-)
+) {
+    /** Le categorie di un tipo in ordine alfabetico: maiuscole e accenti non contano. */
+    fun categoriesOf(type: MovementType): List<Category> {
+        val italian = Collator.getInstance(Locale.ITALIAN).apply { strength = Collator.PRIMARY }
+        return categories.filter { it.type == type }.sortedWith { a, b -> italian.compare(a.name, b.name) }
+    }
+
+    /** La categoria già scelta quando si apre un nuovo movimento: la prima creata, non la prima in alfabeto. */
+    fun defaultCategory(type: MovementType): Category? =
+        categories.filter { it.type == type }.minByOrNull { it.position }
+}

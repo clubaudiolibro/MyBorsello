@@ -1,6 +1,7 @@
 package it.clubaudiolibro.myborsello.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -191,6 +192,21 @@ fun Chip(label: String, selected: Boolean, color: Color = Marea.accent, dot: Boo
             label,
             style = if (selected) Type.strong.copy(color = darkOrLight(color)) else Type.body,
         )
+    }
+}
+
+/** In coda alle scelte: ne crea una nuova senza lasciare la pagina. */
+@Composable
+fun NewChip(label: String, onClick: () -> Unit) {
+    Row(
+        Modifier.clip(Marea.cardShape).border(1.dp, Marea.textDim, Marea.cardShape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = Marea.touch).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(AppIcons.plus, null, Modifier.size(16.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(label, style = Type.body)
     }
 }
 

@@ -119,7 +119,7 @@ interface LedgerDao {
     @Query("SELECT * FROM history ORDER BY date, investmentId") suspend fun history(): List<SnapshotRow>
 
     @Upsert suspend fun saveSettings(row: SettingsRow)
-    @Upsert suspend fun saveCategory(row: CategoryRow)
+    @Upsert suspend fun saveCategory(row: CategoryRow): Long
     @Upsert suspend fun saveMovement(row: MovementRow)
     @Upsert suspend fun saveQuote(row: QuoteRow)
     @Upsert suspend fun saveHistory(rows: List<SnapshotRow>)
