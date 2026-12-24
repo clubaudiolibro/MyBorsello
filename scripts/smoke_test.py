@@ -59,6 +59,17 @@ def check_still(where):
         raise SystemExit(f"{where}: lo schermo si ridisegna di continuo ({frames} fotogrammi in 3 secondi)")
 
 
+def check_screenshot():
+    """Gli screenshot devono mostrare l'app: se fossero bloccati il centro dello schermo sarebbe di un solo colore."""
+    raw = subprocess.run(["adb", "exec-out", "screencap"], check=True, capture_output=True).stdout
+    width, height = (int.from_bytes(raw[i:i + 4], "little") for i in (0, 4))
+    pixels = raw[len(raw) - width * height * 4:]
+    middle = pixels[width * (height // 4) * 4:width * (height * 3 // 4) * 4]
+    colors = {middle[i:i + 4] for i in range(0, len(middle), 4)}
+    if len(colors) < 2:
+        raise SystemExit("lo screenshot non mostra il contenuto dell'app")
+
+
 def main():
     adb("install", "-r", sys.argv[1])
     adb("logcat", "-c")
@@ -75,6 +86,7 @@ def main():
     adb("shell", "input", "keyevent", "ENTER")
     find("Saldo in banca")
     find("987,50 €")
+    check_screenshot()
 
     tap("Periodici")
     find("Aggiungi le entrate e le uscite che si ripetono, come affitto o stipendio.")
