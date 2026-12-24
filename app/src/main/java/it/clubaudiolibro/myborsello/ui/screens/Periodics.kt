@@ -143,7 +143,7 @@ fun PeriodicEditScreen(model: AppViewModel, state: UiState, nav: NavController, 
     var deleting by remember { mutableStateOf(false) }
 
     val available = data.categories.filter { it.type == type }
-    val chosen = available.firstOrNull { it.id == category }?.id ?: available.firstOrNull()?.id
+    val chosen = available.firstOrNull { it.id == category }?.id ?: data.defaultCategory(type)?.id
     val cents = Format.parseCents(amount)?.takeIf { it > 0 }
     val endBeforeStart = end?.let { LocalDate.parse(it) < LocalDate.parse(first) } ?: false
     val valid = cents != null && chosen != null && name.isNotBlank() && !endBeforeStart
@@ -173,7 +173,7 @@ fun PeriodicEditScreen(model: AppViewModel, state: UiState, nav: NavController, 
         AmountInput(amount, { amount = it }, autofocus = false, onDone = ::save)
         Choice(listOf(MovementType.OUT to "Uscita", MovementType.IN to "Entrata"), type) { type = it }
         Field(name, { name = it }, "Nome")
-        CategoryChips(state, type, chosen ?: 0) { category = it }
+        CategoryChips(model, data, type, chosen ?: 0) { category = it }
         Text("Frequenza", style = Type.caption.copy(color = Marea.textDim))
         Choice(Frequency.entries.map { it to frequencyNames.getValue(it) }, frequency) { frequency = it }
         DateField("Prima scadenza", LocalDate.parse(first), { first = it.toString() })

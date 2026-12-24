@@ -35,6 +35,7 @@ import androidx.navigation.NavController
 import it.clubaudiolibro.myborsello.AppViewModel
 import it.clubaudiolibro.myborsello.UiState
 import it.clubaudiolibro.myborsello.core.Category
+import it.clubaudiolibro.myborsello.core.Dataset
 import it.clubaudiolibro.myborsello.core.Defaults
 import it.clubaudiolibro.myborsello.core.MovementType
 import it.clubaudiolibro.myborsello.ui.components.AppIcons
@@ -56,10 +57,10 @@ fun CategoriesScreen(model: AppViewModel, state: UiState, nav: NavController) {
 
     SubScreen("Categorie", onBack = { nav.popBackStack() }) {
         listOf(MovementType.OUT to "Uscite", MovementType.IN to "Entrate").forEach { (type, title) ->
-            val list = data.categories.filter { it.type == type }
+            val list = data.categoriesOf(type)
             Text(title, style = Type.strong)
             Column {
-                list.forEachIndexed { index, category ->
+                list.forEach { category ->
                     Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
                         Row(
                             Modifier.weight(1f).clickable(onClickLabel = "Modifica") { editing = category }
@@ -68,12 +69,6 @@ fun CategoriesScreen(model: AppViewModel, state: UiState, nav: NavController) {
                         ) {
                             Box(Modifier.size(12.dp).clip(CircleShape).background(categoryColor(category.color)))
                             Text(category.name, Modifier.padding(start = 12.dp), style = Type.body)
-                        }
-                        IconButton({ model.moveCategory(category, up = true) }, enabled = index > 0) {
-                            Icon(AppIcons.up, "Sposta su ${category.name}", Modifier.size(18.dp))
-                        }
-                        IconButton({ model.moveCategory(category, up = false) }, enabled = index < list.lastIndex) {
-                            Icon(AppIcons.down, "Sposta giù ${category.name}", Modifier.size(18.dp))
                         }
                         IconButton({ deleting = category }, enabled = list.size > 1) {
                             Icon(AppIcons.delete, "Elimina ${category.name}", Modifier.size(20.dp))
@@ -86,19 +81,16 @@ fun CategoriesScreen(model: AppViewModel, state: UiState, nav: NavController) {
     }
 
     editing?.let { category ->
-        CategoryDialog("Modifica categoria", category.name, category.color, onDismiss = { editing = null }) { name, color ->
+        val others = data.categories.filter { it.type == category.type && it.id != category.id }
+        CategoryDialog("Modifica categoria", category.name, category.color, others, onDismiss = { editing = null }) { name, color ->
             model.saveCategory(category.copy(name = name, color = color))
         }
     }
     adding?.let { type ->
-        val used = data.categories.filter { it.type == type }.map { it.color }
-        val free = Defaults.palette.firstOrNull { it !in used } ?: Defaults.palette.first()
-        CategoryDialog("Nuova categoria", "", free, onDismiss = { adding = null }) { name, color ->
-            model.addCategory(type, name, color)
-        }
+        NewCategoryDialog(data, type, onDismiss = { adding = null }) { name, color -> model.addCategory(type, name, color) }
     }
     deleting?.let { category ->
-        val others = data.categories.filter { it.type == category.type && it.id != category.id }
+        val others = data.categoriesOf(category.type).filter { it.id != category.id }
         val used = data.movements.count { it.categoryId == category.id } +
             data.periodics.count { it.categoryId == category.id }
         var target by remember(category) { mutableStateOf(others.first().id) }
@@ -117,19 +109,38 @@ fun CategoriesScreen(model: AppViewModel, state: UiState, nav: NavController) {
     }
 }
 
+/** La finestra per creare una categoria, con un colore ancora libero già scelto. */
+@Composable
+fun NewCategoryDialog(data: Dataset, type: MovementType, onDismiss: () -> Unit, onSave: (String, String) -> Unit) {
+    val others = data.categories.filter { it.type == type }
+    val used = others.map { it.color }
+    val free = Defaults.palette.firstOrNull { it !in used } ?: Defaults.palette.first()
+    val title = if (type == MovementType.IN) "Nuova categoria di entrata" else "Nuova categoria di uscita"
+    CategoryDialog(title, "", free, others, onDismiss, onSave)
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CategoryDialog(title: String, initialName: String, initialColor: String, onDismiss: () -> Unit, onSave: (String, String) -> Unit) {
+private fun CategoryDialog(
+    title: String,
+    initialName: String,
+    initialColor: String,
+    others: List<Category>,
+    onDismiss: () -> Unit,
+    onSave: (String, String) -> Unit,
+) {
     var name by remember { mutableStateOf(initialName) }
     var color by remember { mutableStateOf(initialColor) }
+    val taken = others.any { it.name.equals(name.trim(), ignoreCase = true) }
     Dialog(
         onDismiss, title,
         confirm = {
-            TextButton({ onSave(name.trim(), color); onDismiss() }, enabled = name.isNotBlank()) { Text("Salva") }
+            TextButton({ onSave(name.trim(), color); onDismiss() }, enabled = name.isNotBlank() && !taken) { Text("Salva") }
         },
         dismiss = { TextButton(onDismiss) { Text("Annulla") } },
     ) {
         Field(name, { name = it }, "Nome")
+        if (taken) Text("C'è già una categoria con questo nome.", style = Type.caption.copy(color = Marea.accent))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Defaults.palette.forEachIndexed { index, hex ->
                 Box(

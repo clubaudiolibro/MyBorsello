@@ -88,6 +88,23 @@ def main():
     find("987,50 €")
     check_screenshot()
 
+    # una categoria nuova senza lasciare la pagina: resta scelta e si salva con il movimento
+    tap("Nuovo movimento")
+    find("Importo in euro")
+    type_text("7.50")
+    adb("shell", "input", "keyevent", "BACK")
+    tap("Nuova categoria")
+    tap("Nome")
+    type_text("Animali")
+    check_still("finestra della nuova categoria")
+    tap("Salva")
+    find("Importo in euro")
+    find("Animali")
+    tap("Salva")
+    find("980,00 €")
+    adb("shell", "input", "swipe", "500", "1400", "500", "500", "500")
+    find("Animali")
+
     tap("Periodici")
     find("Aggiungi le entrate e le uscite che si ripetono, come affitto o stipendio.")
     tap("Investimenti")
@@ -101,6 +118,8 @@ def main():
     check_still("finestra del saldo iniziale")
     tap("Annulla")
     tap("Categorie")
+    if not find("Altro")[1] < find("Animali")[1] < find("Bollette")[1] < find("Casa")[1]:
+        raise SystemExit("le categorie non sono in ordine alfabetico")
     tap("Casa")
     find("Annulla")
     check_still("finestra della categoria")
@@ -110,7 +129,7 @@ def main():
     # chiusa e riaperta: i dati ci sono ancora
     adb("shell", "am", "force-stop", PKG)
     adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity")
-    find("987,50 €")
+    find("980,00 €")
 
     crashes = adb("logcat", "-d", "-b", "crash")
     if PKG in crashes:

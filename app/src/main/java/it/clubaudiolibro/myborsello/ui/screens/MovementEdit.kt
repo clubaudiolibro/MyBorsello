@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import it.clubaudiolibro.myborsello.AppViewModel
 import it.clubaudiolibro.myborsello.UiState
+import it.clubaudiolibro.myborsello.core.Dataset
 import it.clubaudiolibro.myborsello.core.Format
 import it.clubaudiolibro.myborsello.core.Movement
 import it.clubaudiolibro.myborsello.core.MovementType
@@ -40,6 +41,7 @@ import it.clubaudiolibro.myborsello.ui.components.Chip
 import it.clubaudiolibro.myborsello.ui.components.Choice
 import it.clubaudiolibro.myborsello.ui.components.DateField
 import it.clubaudiolibro.myborsello.ui.components.Field
+import it.clubaudiolibro.myborsello.ui.components.NewChip
 import it.clubaudiolibro.myborsello.ui.components.PrimaryButton
 import it.clubaudiolibro.myborsello.ui.components.SubScreen
 import it.clubaudiolibro.myborsello.ui.theme.Marea
@@ -74,10 +76,18 @@ fun AmountInput(value: String, onChange: (String) -> Unit, autofocus: Boolean, o
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun CategoryChips(state: UiState, type: MovementType, selected: Long, onSelect: (Long) -> Unit) {
+fun CategoryChips(model: AppViewModel, data: Dataset, type: MovementType, selected: Long, onSelect: (Long) -> Unit) {
+    var adding by remember { mutableStateOf(false) }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        state.data?.categories.orEmpty().filter { it.type == type }.forEach {
+        data.categoriesOf(type).forEach {
             Chip(it.name, it.id == selected, categoryColor(it.color), dot = true) { onSelect(it.id) }
+        }
+        NewChip("Nuova categoria") { adding = true }
+    }
+    if (adding) {
+        NewCategoryDialog(data, type, onDismiss = { adding = false }) { name, color ->
+            // la categoria appena creata resta scelta
+            model.addCategory(type, name, color, onAdded = onSelect)
         }
     }
 }
@@ -95,7 +105,7 @@ fun MovementEditScreen(model: AppViewModel, state: UiState, nav: NavController, 
     var note by rememberSaveable { mutableStateOf(existing?.note ?: "") }
 
     val available = data.categories.filter { it.type == type }
-    val chosen = available.firstOrNull { it.id == category }?.id ?: available.firstOrNull()?.id
+    val chosen = available.firstOrNull { it.id == category }?.id ?: data.defaultCategory(type)?.id
     val cents = Format.parseCents(amount)?.takeIf { it > 0 }
 
     fun save() {
@@ -124,7 +134,7 @@ fun MovementEditScreen(model: AppViewModel, state: UiState, nav: NavController, 
     ) {
         AmountInput(amount, { amount = it }, autofocus = existing == null, onDone = ::save)
         Choice(listOf(MovementType.OUT to "Uscita", MovementType.IN to "Entrata"), type) { type = it }
-        CategoryChips(state, type, chosen ?: 0) { category = it }
+        CategoryChips(model, data, type, chosen ?: 0) { category = it }
         DateField("Data", LocalDate.parse(date), { date = it.toString() })
         Field(note, { note = it }, "Nota (facoltativa)", onDone = ::save)
     }

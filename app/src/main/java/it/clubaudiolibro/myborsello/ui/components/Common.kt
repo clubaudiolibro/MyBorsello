@@ -1,6 +1,7 @@
 package it.clubaudiolibro.myborsello.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -70,6 +71,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogProperties
 import it.clubaudiolibro.myborsello.core.Format
 import it.clubaudiolibro.myborsello.ui.theme.LocalPanel
 import it.clubaudiolibro.myborsello.ui.theme.Marea
@@ -194,6 +196,21 @@ fun Chip(label: String, selected: Boolean, color: Color = Marea.accent, dot: Boo
     }
 }
 
+/** In coda alle scelte: ne crea una nuova senza lasciare la pagina. */
+@Composable
+fun NewChip(label: String, onClick: () -> Unit) {
+    Row(
+        Modifier.clip(Marea.cardShape).border(1.dp, Marea.textDim, Marea.cardShape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = Marea.touch).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(AppIcons.plus, null, Modifier.size(16.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(label, style = Type.body)
+    }
+}
+
 private fun darkOrLight(color: Color): Color =
     if (0.299f * color.red + 0.587f * color.green + 0.114f * color.blue > 0.45f) Marea.background else Marea.text
 
@@ -259,6 +276,9 @@ fun Dialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        // con la tastiera aperta la finestra si restringe: i pulsanti non finiscono sotto
+        modifier = Modifier.imePadding(),
+        properties = DialogProperties(decorFitsSystemWindows = false),
         title = { Text(title) },
         text = {
             CompositionLocalProvider(LocalPanel provides Marea.divider) {
