@@ -71,6 +71,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogProperties
 import it.clubaudiolibro.myborsello.core.Format
 import it.clubaudiolibro.myborsello.ui.theme.LocalPanel
 import it.clubaudiolibro.myborsello.ui.theme.Marea
@@ -275,6 +276,9 @@ fun Dialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        // con la tastiera aperta la finestra si restringe: i pulsanti non finiscono sotto
+        modifier = Modifier.imePadding(),
+        properties = DialogProperties(decorFitsSystemWindows = false),
         title = { Text(title) },
         text = {
             CompositionLocalProvider(LocalPanel provides Marea.divider) {
