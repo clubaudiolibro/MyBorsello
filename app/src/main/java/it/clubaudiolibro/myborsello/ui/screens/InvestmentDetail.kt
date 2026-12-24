@@ -80,7 +80,7 @@ fun InvestmentDetailScreen(model: AppViewModel, state: UiState, nav: NavControll
         Line("Scalato dal conto", if (investment.fromAccount) "Sì" else "No")
 
         if (market) {
-            investment.symbol?.let { Line("Titolo", "$it · ${investment.exchange.orEmpty()} · ${investment.currency.orEmpty()}") }
+            investment.symbol?.let { Line("Titolo", listOf(it, investment.exchange, investment.currency).filterNot { part -> part.isNullOrBlank() }.joinToString(" · ")) }
             if (investment.kind == InvestmentKind.STOCK || investment.kind == InvestmentKind.FUND) {
                 investment.quantity?.toBigDecimalOrNull()?.let { Line("Quote", Format.decimal(it)) }
             }

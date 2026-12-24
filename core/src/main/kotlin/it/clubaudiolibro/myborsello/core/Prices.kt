@@ -64,7 +64,7 @@ interface PriceSource {
 
 data class TitleMatch(val symbol: String, val name: String, val exchange: String, val currency: String)
 
-private suspend fun <T> quietly(block: suspend () -> T?): T? =
+internal suspend fun <T> quietly(block: suspend () -> T?): T? =
     try {
         block()
     } catch (e: CancellationException) {
@@ -73,16 +73,16 @@ private suspend fun <T> quietly(block: suspend () -> T?): T? =
         null
     }
 
-private fun JsonElement?.field(name: String): JsonElement? = (this as? JsonObject)?.get(name)
+internal fun JsonElement?.field(name: String): JsonElement? = (this as? JsonObject)?.get(name)
 private fun JsonElement?.first(): JsonElement? = (this as? JsonArray)?.firstOrNull()
-private fun JsonElement?.text(): String? = (this as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content
+internal fun JsonElement?.text(): String? = (this as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content
 
 // il numero si legge dal testo della risposta, senza passare da Double
-private fun JsonElement?.number(): BigDecimal? = text()?.toBigDecimalOrNull()?.takeIf { it.signum() > 0 }
+internal fun JsonElement?.number(): BigDecimal? = text()?.toBigDecimalOrNull()?.takeIf { it.signum() > 0 }
 
-private fun parse(body: String): JsonElement = Json.parseToJsonElement(body)
+internal fun parse(body: String): JsonElement = Json.parseToJsonElement(body)
 
-private fun encode(text: String): String = URLEncoder.encode(text, "UTF-8").replace("+", "%20")
+internal fun encode(text: String): String = URLEncoder.encode(text, "UTF-8").replace("+", "%20")
 
 /** Prezzo di Bitcoin da CoinGecko, senza chiave. */
 class CoinGeckoSource(private val http: HttpFetcher, private val clock: () -> Long) : PriceSource {
