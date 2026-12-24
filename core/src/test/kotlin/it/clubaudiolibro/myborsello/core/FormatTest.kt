@@ -38,4 +38,18 @@ class FormatTest {
             assertTrue(s.c1y in range && s.c2y in range, "tratto $i")
         }
     }
+
+    @Test
+    fun quoteDeiFondiConIlPunto() {
+        fun check(expected: String?, text: String) =
+            assertEquals(expected, Format.parseFundNumber(text)?.stripTrailingZeros()?.toPlainString())
+        check("123.456", "123.456")
+        check("123.456", "123,456")
+        check("1234.567", "1.234,567")
+        check("1234567", "1.234.567")
+        check("12.5", "12.5")
+        check(null, "ciao")
+        // negli importi resta il punto delle migliaia
+        assertEquals(500_000L, Format.parseCents("5.000"))
+    }
 }

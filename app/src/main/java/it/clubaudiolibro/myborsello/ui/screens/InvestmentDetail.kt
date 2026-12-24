@@ -126,7 +126,8 @@ fun InvestmentDetailScreen(model: AppViewModel, state: UiState, nav: NavControll
 
     if (writing) {
         var text by remember { mutableStateOf("") }
-        val price = if (market) Format.parseDecimal(text)?.takeIf { it.signum() > 0 } else null
+        val parsed = if (investment.kind == InvestmentKind.FUND) Format.parseFundNumber(text) else Format.parseDecimal(text)
+        val price = if (market) parsed?.takeIf { it.signum() > 0 } else null
         val cents = if (market) null else Format.parseCents(text)?.takeIf { it > 0 }
         val valid = price != null || cents != null
         Dialog(

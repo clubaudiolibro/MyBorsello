@@ -33,6 +33,7 @@ import it.clubaudiolibro.myborsello.core.TitleMatch
 import it.clubaudiolibro.myborsello.ui.components.Choice
 import it.clubaudiolibro.myborsello.ui.components.DateField
 import it.clubaudiolibro.myborsello.ui.components.Field
+import it.clubaudiolibro.myborsello.ui.components.Notice
 import it.clubaudiolibro.myborsello.ui.components.PrimaryButton
 import it.clubaudiolibro.myborsello.ui.components.SecondaryButton
 import it.clubaudiolibro.myborsello.ui.components.SubScreen
@@ -82,10 +83,11 @@ fun InvestmentEditScreen(model: AppViewModel, state: UiState, nav: NavController
     }
     val savedPrice = savedQuote?.priceEur?.toBigDecimalOrNull()
     var unitPrice by rememberSaveable { mutableStateOf(savedPrice?.let(Format::decimal) ?: "") }
-    val unit = Format.parseDecimal(unitPrice)?.takeIf { it.signum() > 0 }
+    val unit = Format.parseFundNumber(unitPrice)?.takeIf { it.signum() > 0 }
 
     val cents = Format.parseCents(paid)?.takeIf { it > 0 }
-    val number = Format.parseDecimal(quantity)?.takeIf { it.signum() > 0 && it.scale() <= 8 }
+    val parsed = if (kind == InvestmentKind.FUND) Format.parseFundNumber(quantity) else Format.parseDecimal(quantity)
+    val number = parsed?.takeIf { it.signum() > 0 && it.scale() <= 8 }
     val duration = years.toIntOrNull()?.takeIf { it in 1..MAX_YEARS }
     val yearRates = List(duration ?: 0) { rates.split(';').getOrElse(it) { "" } }
     val months = minMonths.toIntOrNull()?.takeIf { it >= 0 }
@@ -179,7 +181,7 @@ fun InvestmentEditScreen(model: AppViewModel, state: UiState, nav: NavController
                 }
                 val chosen = symbol
                 if (chosen != null) {
-                    FundPriceCheck(model, chosen, number)
+                    FundPriceCheck(model, chosen, number, cents)
                     SecondaryButton("Togli il prezzo automatico", Modifier.fillMaxWidth()) {
                         symbol = null
                         exchange = null
@@ -190,6 +192,7 @@ fun InvestmentEditScreen(model: AppViewModel, state: UiState, nav: NavController
                         unitPrice, { unitPrice = it }, "Valore di una quota in euro (facoltativo)",
                         number = true, error = unitPrice.isNotBlank() && unit == null,
                     )
+                    if (number != null && unit != null) FundTotal(number, unit, cents)
                 }
             }
             InvestmentKind.BOND -> Field(name, { name = it }, "Nome o serie, es. TF120A250624")
@@ -235,7 +238,7 @@ fun InvestmentEditScreen(model: AppViewModel, state: UiState, nav: NavController
 
 /** Dello stesso fondo esistono più classi con prezzi diversi: si mostra il prezzo trovato, da confrontare con la banca. */
 @Composable
-private fun FundPriceCheck(model: AppViewModel, symbol: String, quantity: BigDecimal?) {
+private fun FundPriceCheck(model: AppViewModel, symbol: String, quantity: BigDecimal?, paidCents: Long?) {
     var loading by remember(symbol) { mutableStateOf(true) }
     var price by remember(symbol) { mutableStateOf<SourcePrice?>(null) }
     LaunchedEffect(symbol) {
@@ -249,14 +252,30 @@ private fun FundPriceCheck(model: AppViewModel, symbol: String, quantity: BigDec
             loading -> "Leggo il prezzo…"
             found == null -> "Il prezzo non arriva: controlla la rete o scegli un altro titolo."
             else -> {
-                val value = quantity?.let { Format.euro(it.multiply(found).movePointRight(2).setScale(0, RoundingMode.HALF_UP).toLong()) }
                 "Una quota vale ${Format.decimal(found.setScale(3, RoundingMode.HALF_UP))} €" +
-                    (value?.let { ", in tutto $it" } ?: "") + (day?.let { ", prezzo del ${Format.date(it)}" } ?: "") +
+                    (day?.let { ", prezzo del ${Format.date(it)}" } ?: "") +
                     ". Se è lontano da quello della tua banca, è un'altra classe del fondo: scegline una diversa."
             }
         },
         style = Type.caption.copy(color = Marea.textDim),
     )
+    if (quantity != null && found != null) FundTotal(quantity, found, paidCents)
+}
+
+/** Il conto scritto per esteso, così un numero letto male si vede prima di salvare. */
+@Composable
+private fun FundTotal(quantity: BigDecimal, unit: BigDecimal, paidCents: Long?) {
+    val value = quantity.multiply(unit).movePointRight(2).setScale(0, RoundingMode.HALF_UP)
+    Text(
+        "${Format.decimal(quantity)} quote × ${Format.decimal(unit.setScale(3, RoundingMode.HALF_UP))} € = ${Format.euro(value.toLong())}",
+        style = Type.strong,
+    )
+    // più del triplo o meno di un terzo del versato: quasi sempre è un numero scritto male
+    val paid = paidCents?.let(::BigDecimal) ?: return
+    val three = BigDecimal(3)
+    if (value > paid.multiply(three) || value.multiply(three) < paid) {
+        Notice("Il valore è molto lontano dall'importo pagato: controlla il numero di quote, l'importo e la classe del fondo.")
+    }
 }
 
 private fun titleLine(vararg parts: String?): String = parts.filterNot { it.isNullOrBlank() }.joinToString(" · ")
