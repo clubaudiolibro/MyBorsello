@@ -7,10 +7,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlinx.coroutines.test.runTest
 
-private fun chart(price: String, currency: String, time: Long = 1_700_000_000) =
+internal fun chart(price: String, currency: String, time: Long = 1_700_000_000) =
     """{"chart":{"result":[{"meta":{"currency":"$currency","regularMarketPrice":$price,"regularMarketTime":$time}}],"error":null}}"""
 
-private class FakeHttp(private val answers: Map<String, String>) : HttpFetcher {
+internal class FakeHttp(private val answers: Map<String, String>) : HttpFetcher {
     val asked = mutableListOf<String>()
     override suspend fun get(url: String): String {
         asked += url

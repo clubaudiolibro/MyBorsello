@@ -15,8 +15,11 @@ import it.clubaudiolibro.myborsello.core.MovementType
 import it.clubaudiolibro.myborsello.core.OkHttpFetcher
 import it.clubaudiolibro.myborsello.core.Periodic
 import it.clubaudiolibro.myborsello.core.Portfolio
+import it.clubaudiolibro.myborsello.core.FundSearch
+import it.clubaudiolibro.myborsello.core.OnvistaSource
 import it.clubaudiolibro.myborsello.core.PriceQuote
 import it.clubaudiolibro.myborsello.core.PriceRefresher
+import it.clubaudiolibro.myborsello.core.SourcePrice
 import it.clubaudiolibro.myborsello.core.TitleMatch
 import it.clubaudiolibro.myborsello.core.YahooSource
 import it.clubaudiolibro.myborsello.data.Ledger
@@ -49,7 +52,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val clock = System::currentTimeMillis
     private val http = OkHttpFetcher()
     private val yahoo = YahooSource(http, clock)
-    private val refresher = PriceRefresher(FallbackSource(CoinGeckoSource(http, clock), yahoo), yahoo, clock)
+    private val onvista = OnvistaSource(http, clock, yahoo::toEuro)
+    private val fundSearch = FundSearch(onvista, yahoo)
+    // onvista risponde solo agli ISIN: tutto il resto passa a Yahoo
+    private val titles = FallbackSource(onvista, yahoo)
+    private val refresher = PriceRefresher(FallbackSource(CoinGeckoSource(http, clock), yahoo), titles, clock)
     private val refreshLock = Mutex()
 
     private val _state = MutableStateFlow(UiState())
@@ -134,8 +141,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     /** Verso la rete va solo il testo cercato. */
     suspend fun search(text: String): List<TitleMatch>? = yahoo.search(text)
 
+    suspend fun searchFunds(text: String): List<TitleMatch>? = fundSearch.search(text)
+
     /** Il prezzo di oggi in euro, per controllarlo prima di salvare. */
-    suspend fun priceInEuro(symbol: String): BigDecimal? = yahoo.latest(symbol)?.priceEur
+    suspend fun priceInEuro(symbol: String): SourcePrice? = titles.latest(symbol)
 
     fun showMonth(month: YearMonth) {
         _state.value = _state.value.copy(month = month, categoryFilter = null)

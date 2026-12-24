@@ -28,6 +28,7 @@ import it.clubaudiolibro.myborsello.core.BondTerms
 import it.clubaudiolibro.myborsello.core.Format
 import it.clubaudiolibro.myborsello.core.Investment
 import it.clubaudiolibro.myborsello.core.InvestmentKind
+import it.clubaudiolibro.myborsello.core.SourcePrice
 import it.clubaudiolibro.myborsello.core.TitleMatch
 import it.clubaudiolibro.myborsello.ui.components.Choice
 import it.clubaudiolibro.myborsello.ui.components.DateField
@@ -40,7 +41,9 @@ import it.clubaudiolibro.myborsello.ui.theme.Marea
 import it.clubaudiolibro.myborsello.ui.theme.Type
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import kotlinx.coroutines.launch
 
 private const val MAX_YEARS = 50
@@ -149,7 +152,7 @@ fun InvestmentEditScreen(model: AppViewModel, state: UiState, nav: NavController
         when (kind) {
             InvestmentKind.BITCOIN -> Field(quantity, { quantity = it }, "Quantità di bitcoin (fino a 8 decimali)", number = true, error = quantity.isNotBlank() && number == null)
             InvestmentKind.STOCK -> {
-                TitleSearch(model, symbol?.let { "$name · $it · ${exchange.orEmpty()} · ${currency.orEmpty()}" }) {
+                TitleSearch(model::search, symbol?.let { "$name · $it · ${exchange.orEmpty()} · ${currency.orEmpty()}" }) {
                     symbol = it.symbol
                     name = it.name
                     exchange = it.exchange
@@ -161,10 +164,14 @@ fun InvestmentEditScreen(model: AppViewModel, state: UiState, nav: NavController
                 Field(name, { name = it }, "Nome del fondo")
                 Field(quantity, { quantity = it }, "Numero di quote", number = true, error = quantity.isNotBlank() && number == null)
                 Text(
-                    "Prezzo automatico, facoltativo. Se l'ISIN non dà risultati prova con il nome.",
+                    "Prezzo automatico, facoltativo. L'ISIN trova la classe esatta del fondo; con il nome escono anche le altre.",
                     style = Type.caption.copy(color = Marea.textDim),
                 )
-                TitleSearch(model, symbol?.let { "$it · ${exchange.orEmpty()} · ${currency.orEmpty()}" }) {
+                TitleSearch(
+                    model::searchFunds,
+                    symbol?.let { titleLine(it, exchange, currency) },
+                    notFound = "Nessun fondo trovato. Puoi scrivere a mano il valore della quota.",
+                ) {
                     symbol = it.symbol
                     if (name.isBlank()) name = it.name
                     exchange = it.exchange
@@ -230,12 +237,13 @@ fun InvestmentEditScreen(model: AppViewModel, state: UiState, nav: NavController
 @Composable
 private fun FundPriceCheck(model: AppViewModel, symbol: String, quantity: BigDecimal?) {
     var loading by remember(symbol) { mutableStateOf(true) }
-    var price by remember(symbol) { mutableStateOf<BigDecimal?>(null) }
+    var price by remember(symbol) { mutableStateOf<SourcePrice?>(null) }
     LaunchedEffect(symbol) {
         price = model.priceInEuro(symbol)
         loading = false
     }
-    val found = price
+    val found = price?.priceEur
+    val day = price?.let { Instant.ofEpochMilli(it.time).atZone(ZoneId.systemDefault()).toLocalDate() }
     Text(
         when {
             loading -> "Leggo il prezzo…"
@@ -243,7 +251,7 @@ private fun FundPriceCheck(model: AppViewModel, symbol: String, quantity: BigDec
             else -> {
                 val value = quantity?.let { Format.euro(it.multiply(found).movePointRight(2).setScale(0, RoundingMode.HALF_UP).toLong()) }
                 "Una quota vale ${Format.decimal(found.setScale(3, RoundingMode.HALF_UP))} €" +
-                    (value?.let { ", in tutto $it" } ?: "") +
+                    (value?.let { ", in tutto $it" } ?: "") + (day?.let { ", prezzo del ${Format.date(it)}" } ?: "") +
                     ". Se è lontano da quello della tua banca, è un'altra classe del fondo: scegline una diversa."
             }
         },
@@ -251,9 +259,16 @@ private fun FundPriceCheck(model: AppViewModel, symbol: String, quantity: BigDec
     )
 }
 
+private fun titleLine(vararg parts: String?): String = parts.filterNot { it.isNullOrBlank() }.joinToString(" · ")
+
 /** La ricerca per nome, simbolo o ISIN, con borsa e valuta per scegliere quello giusto. */
 @Composable
-private fun TitleSearch(model: AppViewModel, chosen: String?, onPick: (TitleMatch) -> Unit) {
+private fun TitleSearch(
+    find: suspend (String) -> List<TitleMatch>?,
+    chosen: String?,
+    notFound: String = "Nessun titolo trovato.",
+    onPick: (TitleMatch) -> Unit,
+) {
     var text by rememberSaveable { mutableStateOf("") }
     var results by remember { mutableStateOf<List<TitleMatch>>(emptyList()) }
     var status by remember { mutableStateOf<String?>(null) }
@@ -264,11 +279,11 @@ private fun TitleSearch(model: AppViewModel, chosen: String?, onPick: (TitleMatc
         status = "Cerco…"
         results = emptyList()
         scope.launch {
-            val found = model.search(text.trim())
+            val found = find(text.trim())
             results = found.orEmpty()
             status = when {
                 found == null -> "La ricerca non risponde. Controlla la rete e riprova."
-                found.isEmpty() -> "Nessun titolo trovato."
+                found.isEmpty() -> notFound
                 else -> null
             }
         }
@@ -286,7 +301,7 @@ private fun TitleSearch(model: AppViewModel, chosen: String?, onPick: (TitleMatc
                     .heightIn(min = Marea.touch).padding(horizontal = 18.dp, vertical = 10.dp),
             ) {
                 Text(match.name, style = Type.strong)
-                Text("${match.symbol} · ${match.exchange} · ${match.currency}", style = Type.caption.copy(color = Marea.textDimOnSurface))
+                Text(titleLine(match.symbol, match.exchange, match.currency), style = Type.caption.copy(color = Marea.textDimOnSurface))
             }
         }
     }
