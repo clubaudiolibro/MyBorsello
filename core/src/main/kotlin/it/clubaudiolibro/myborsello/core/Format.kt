@@ -81,6 +81,13 @@ object Format {
         return BigDecimal(t)
     }
 
+    /**
+     * Quote e valori delle quote dei fondi hanno di solito tre decimali: qui "296.771" scritto con
+     * il punto della tastiera vuol dire 296,771 e non duecentonovantaseimila.
+     */
+    fun parseFundNumber(text: String): BigDecimal? =
+        parseDecimal(if (',' !in text && text.count { it == '.' } == 1) text.replace('.', ',') else text)
+
     /** Importo in centesimi, al massimo due decimali; null se non valido o troppo grande. */
     fun parseCents(text: String): Long? {
         val value = parseDecimal(text) ?: return null
