@@ -10,6 +10,7 @@ import it.clubaudiolibro.myborsello.core.Dataset
 import it.clubaudiolibro.myborsello.core.Due
 import it.clubaudiolibro.myborsello.core.FallbackSource
 import it.clubaudiolibro.myborsello.core.Investment
+import it.clubaudiolibro.myborsello.core.InvestmentKind
 import it.clubaudiolibro.myborsello.core.Movement
 import it.clubaudiolibro.myborsello.core.MovementType
 import it.clubaudiolibro.myborsello.core.OkHttpFetcher
@@ -40,6 +41,8 @@ data class UiState(
     val today: LocalDate = LocalDate.now(),
     val month: YearMonth = YearMonth.now(),
     val categoryFilter: Long? = null,
+    /** I tipi di investimento da mostrare: vuoto vuol dire tutti. */
+    val kindFilter: Set<InvestmentKind> = emptySet(),
     val refreshing: Boolean = false,
     val priceWarning: Boolean = false,
 )
@@ -154,6 +157,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         _state.value = _state.value.copy(categoryFilter = id)
     }
 
+    fun filterKinds(kinds: Set<InvestmentKind>) {
+        _state.value = _state.value.copy(kindFilter = kinds)
+    }
+
     private fun run(block: suspend () -> Unit) {
         viewModelScope.launch { block() }
     }
@@ -204,6 +211,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun saveInvestment(investment: Investment) = run {
         ledger.saveInvestment(investment)
+        // un acquisto appena salvato non deve restare nascosto dal filtro
+        if (investment.kind !in _state.value.kindFilter) filterKinds(emptySet())
         refreshPrices(force = false)
     }
 

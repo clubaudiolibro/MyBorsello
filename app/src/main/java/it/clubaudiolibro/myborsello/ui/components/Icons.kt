@@ -27,5 +27,6 @@ object AppIcons {
     val previous = line("precedente", "M15 5l-7 7 7 7")
     val next = line("successivo", "M9 5l7 7-7 7")
     val delete = line("elimina", "M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13M10 11v5M14 11v5")
+    val filter = line("filtro", "M4 5h16l-6.5 7.5V19l-3 1.5v-8z")
     val lock = line("blocco", "M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3")
 }
