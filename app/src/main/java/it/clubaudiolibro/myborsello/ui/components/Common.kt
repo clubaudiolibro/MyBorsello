@@ -176,12 +176,19 @@ fun SecondaryButton(text: String, modifier: Modifier = Modifier, enabled: Boolea
 
 /** Pulsante a pillola per le scelte: pieno del suo colore quando è scelto. */
 @Composable
-fun Chip(label: String, selected: Boolean, color: Color = Marea.accent, dot: Boolean = false, onClick: () -> Unit) {
+fun Chip(
+    label: String,
+    selected: Boolean,
+    color: Color = Marea.accent,
+    dot: Boolean = false,
+    role: Role = Role.RadioButton,
+    onClick: () -> Unit,
+) {
     Row(
         Modifier.clip(Marea.cardShape)
             .background(if (selected) color else LocalPanel.current)
             .clickable(onClick = onClick)
-            .semantics { this.selected = selected; role = Role.RadioButton }
+            .semantics { this.selected = selected; this.role = role }
             .heightIn(min = Marea.touch).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

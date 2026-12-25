@@ -1,7 +1,12 @@
 package it.clubaudiolibro.myborsello.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -9,20 +14,30 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -39,7 +54,10 @@ import it.clubaudiolibro.myborsello.core.Portfolio
 import it.clubaudiolibro.myborsello.core.PriceRules
 import it.clubaudiolibro.myborsello.core.Valued
 import it.clubaudiolibro.myborsello.ui.Routes
+import it.clubaudiolibro.myborsello.ui.components.AppIcons
 import it.clubaudiolibro.myborsello.ui.components.BigAmount
+import it.clubaudiolibro.myborsello.ui.components.Chip
+import it.clubaudiolibro.myborsello.ui.components.Dialog
 import it.clubaudiolibro.myborsello.ui.components.EmptyState
 import it.clubaudiolibro.myborsello.ui.components.Notice
 import it.clubaudiolibro.myborsello.ui.components.Sparkline
@@ -86,31 +104,49 @@ fun subtitle(v: Valued): String {
 fun InvestmentsScreen(model: AppViewModel, state: UiState, nav: NavController) {
     val data = state.data ?: return
     val today = state.today
-    val values = remember(data, today) { Portfolio.values(data, today) }
+    val kinds = remember(data.investments) { data.investments.map { it.kind }.toSet() }
+    // un tipo che non c'è più non filtra niente
+    val filter = state.kindFilter intersect kinds
+    val shown = remember(data, filter) { Portfolio.only(data, filter) }
+    val values = remember(shown, today) { Portfolio.values(shown, today) }
     val totals = Portfolio.totals(values)
-    val history = remember(data.history) { Portfolio.totalHistory(data.history) }
+    val history = remember(shown) { Portfolio.totalHistory(shown.history) }
     val sparks = remember(data.history) {
         data.history.groupBy { it.investmentId }.mapValues { (_, list) -> list.sortedBy { it.date }.map { it.valueCents } }
     }
-    val future = data.investments.filter { it.date > today }
+    val future = shown.investments.filter { it.date > today }
     val latest = data.quotes.filter { q -> values.any { it.investment.priceKey == q.symbol } }.maxOfOrNull { it.fetchedAt }
+
+    var choosing by remember { mutableStateOf(false) }
 
     PullToRefreshBox(state.refreshing, { model.refreshPrices(force = true) }, Modifier.fillMaxSize().statusBarsPadding()) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = barSpace)) {
             item {
-                Row(Modifier.fillMaxWidth().padding(horizontal = Marea.margin, vertical = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    // il pulsante ha già il suo margine: così l'icona resta allineata al bordo
+                    Modifier.fillMaxWidth().heightIn(min = 64.dp)
+                        .padding(start = Marea.margin, end = if (kinds.size > 1) 10.dp else Marea.margin, top = 8.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Text("Investimenti", Modifier.weight(1f), style = Type.screenTitle)
                     if (latest != null) Text("Prezzi: ${priceMoment(latest, today)}", style = Type.caption.copy(color = Marea.textDim))
+                    if (kinds.size > 1) FilterButton(active = filter.isNotEmpty()) { choosing = true }
                 }
             }
             item {
                 Column(Modifier.padding(horizontal = Marea.margin)) {
-                    Text("Patrimonio totale", style = Type.caption.copy(color = Marea.textDim))
-                    BigAmount(Accounts.balance(data, today) + totals.valueCents)
+                    if (filter.isEmpty()) {
+                        Text("Patrimonio totale", style = Type.caption.copy(color = Marea.textDim))
+                        BigAmount(Accounts.balance(data, today) + totals.valueCents)
+                    } else {
+                        // con il filtro il conto resta fuori: si vede solo quello che si è scelto
+                        Text(filterText(filter), style = Type.caption.copy(color = Marea.accent))
+                        BigAmount(totals.valueCents)
+                    }
                     if (values.isNotEmpty()) {
                         Text(
                             buildAnnotatedString {
-                                append("Investimenti ${Format.euro(totals.valueCents)} ")
+                                append(if (filter.isEmpty()) "Investimenti ${Format.euro(totals.valueCents)} " else "Guadagno ")
                                 withStyle(SpanStyle(color = gainColor(totals.gainCents), fontWeight = FontWeight.SemiBold)) {
                                     append(gainText(totals.gainCents, totals.gainPercent))
                                 }
@@ -160,6 +196,58 @@ fun InvestmentsScreen(model: AppViewModel, state: UiState, nav: NavController) {
                             style = Type.caption.copy(color = Marea.textDim),
                         )
                     }
+                }
+            }
+        }
+    }
+    if (choosing) FilterDialog(kinds, filter, model::filterKinds) { choosing = false }
+}
+
+private val kindNames = listOf(
+    InvestmentKind.BITCOIN to "Bitcoin",
+    InvestmentKind.STOCK to "Azioni ed ETF",
+    InvestmentKind.FUND to "Fondi",
+    InvestmentKind.BOND to "Buoni postali",
+    InvestmentKind.OTHER to "Libretti e altro",
+)
+
+/** "Solo Bitcoin, Buoni postali" */
+private fun filterText(filter: Set<InvestmentKind>): String =
+    "Solo " + kindNames.filter { it.first in filter }.joinToString { it.second }
+
+@Composable
+private fun FilterButton(active: Boolean, onClick: () -> Unit) {
+    IconButton(onClick) {
+        Box {
+            Icon(
+                AppIcons.filter,
+                if (active) "Filtra per tipo, filtro attivo" else "Filtra per tipo",
+                Modifier.size(20.dp),
+                tint = if (active) Marea.accent else Marea.textDim,
+            )
+            // il filtro attivo si riconosce anche senza colore
+            if (active) Box(Modifier.align(Alignment.TopEnd).size(7.dp).clip(CircleShape).background(Marea.accent))
+        }
+    }
+}
+
+/** Una o più voci insieme; la pagina dietro cambia subito. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FilterDialog(
+    kinds: Set<InvestmentKind>,
+    filter: Set<InvestmentKind>,
+    onFilter: (Set<InvestmentKind>) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    Dialog(onDismiss, "Quali investimenti mostrare", confirm = { TextButton(onDismiss) { Text("Fatto") } }) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Chip("Tutti", filter.isEmpty(), role = Role.Checkbox) { onFilter(emptySet()) }
+            kindNames.filter { it.first in kinds }.forEach { (kind, name) ->
+                Chip(name, kind in filter, role = Role.Checkbox) {
+                    val next = if (kind in filter) filter - kind else filter + kind
+                    // averli scelti tutti è come non filtrare
+                    onFilter(if (next == kinds) emptySet() else next)
                 }
             }
         }

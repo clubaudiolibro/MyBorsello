@@ -53,6 +53,14 @@ object Portfolio {
             .map { value(it, it.priceKey?.let(quotes::get), today) }
     }
 
+    /** I dati con i soli investimenti dei tipi scelti e la loro storia. Nessun tipo scelto vuol dire tutti. */
+    fun only(data: Dataset, kinds: Set<InvestmentKind>): Dataset {
+        if (kinds.isEmpty()) return data
+        val investments = data.investments.filter { it.kind in kinds }
+        val ids = investments.map { it.id }.toSet()
+        return data.copy(investments = investments, history = data.history.filter { it.investmentId in ids })
+    }
+
     fun totals(values: List<Valued>): Totals =
         Totals(values.sumOf { it.valueCents }, values.sumOf { it.investment.paidCents })
 
