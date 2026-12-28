@@ -5,25 +5,21 @@ import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import it.clubaudiolibro.myborsello.core.Category
-import it.clubaudiolibro.myborsello.core.CoinGeckoSource
 import it.clubaudiolibro.myborsello.core.Dataset
 import it.clubaudiolibro.myborsello.core.Due
-import it.clubaudiolibro.myborsello.core.FallbackSource
 import it.clubaudiolibro.myborsello.core.Investment
 import it.clubaudiolibro.myborsello.core.InvestmentKind
 import it.clubaudiolibro.myborsello.core.Movement
 import it.clubaudiolibro.myborsello.core.MovementType
-import it.clubaudiolibro.myborsello.core.OkHttpFetcher
 import it.clubaudiolibro.myborsello.core.Periodic
 import it.clubaudiolibro.myborsello.core.Portfolio
 import it.clubaudiolibro.myborsello.core.FundSearch
-import it.clubaudiolibro.myborsello.core.OnvistaSource
 import it.clubaudiolibro.myborsello.core.PriceQuote
-import it.clubaudiolibro.myborsello.core.PriceRefresher
 import it.clubaudiolibro.myborsello.core.SourcePrice
 import it.clubaudiolibro.myborsello.core.TitleMatch
-import it.clubaudiolibro.myborsello.core.YahooSource
 import it.clubaudiolibro.myborsello.data.Ledger
+import it.clubaudiolibro.myborsello.data.PriceUpdates
+import it.clubaudiolibro.myborsello.widget.InvestmentWidget
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.YearMonth
@@ -32,8 +28,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 
 data class UiState(
     /** null finché il database non è stato letto. */
@@ -53,14 +47,7 @@ data class Message(val text: String, val undo: (suspend () -> Unit)? = null)
 class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val ledger = Ledger.get(application)
     private val clock = System::currentTimeMillis
-    private val http = OkHttpFetcher()
-    private val yahoo = YahooSource(http, clock)
-    private val onvista = OnvistaSource(http, clock, yahoo::toEuro)
-    private val fundSearch = FundSearch(onvista, yahoo)
-    // onvista risponde solo agli ISIN: tutto il resto passa a Yahoo
-    private val titles = FallbackSource(onvista, yahoo)
-    private val refresher = PriceRefresher(FallbackSource(CoinGeckoSource(http, clock), yahoo), titles, clock)
-    private val refreshLock = Mutex()
+    private val fundSearch = FundSearch(PriceUpdates.onvista, PriceUpdates.yahoo)
 
     private val _state = MutableStateFlow(UiState())
     val state = _state.asStateFlow()
@@ -73,6 +60,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val unlocked = _unlocked.asStateFlow()
     private var leftAt = 0L
 
+    /** La pagina chiesta dal widget, aperta appena l'app è sbloccata. */
+    private val _requested = MutableStateFlow<String?>(null)
+    val requested = _requested.asStateFlow()
+
+    fun request(route: String?) {
+        _requested.value = route
+    }
+
     /** Le curve compaiono con l'animazione una sola volta per apertura. */
     var balanceShown = false
     var valueShown = false
@@ -84,6 +79,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             ledger.observe().collect { data ->
                 _state.value = _state.value.copy(data = data)
                 saveTodayValues(data)
+                InvestmentWidget.update(getApplication(), data)
                 if (first) {
                     first = false
                     refreshPrices(force = false)
@@ -125,29 +121,22 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun refreshPrices(force: Boolean) {
         viewModelScope.launch {
-            refreshLock.withLock {
-                val data = ledger.load()
-                val symbols = data.investments.mapNotNull { it.networkKey }
-                if (symbols.isEmpty()) return@withLock
-                _state.value = _state.value.copy(refreshing = true)
-                try {
-                    val result = refresher.refresh(symbols, data.quotes, force)
-                    if (result.quotes.isNotEmpty()) ledger.saveQuotes(result.quotes)
-                    _state.value = _state.value.copy(priceWarning = result.failed.isNotEmpty())
-                } finally {
-                    _state.value = _state.value.copy(refreshing = false)
-                }
+            try {
+                PriceUpdates.refresh(ledger, force) { _state.value = _state.value.copy(refreshing = true) }
+                    ?.let { failed -> _state.value = _state.value.copy(priceWarning = failed) }
+            } finally {
+                _state.value = _state.value.copy(refreshing = false)
             }
         }
     }
 
     /** Verso la rete va solo il testo cercato. */
-    suspend fun search(text: String): List<TitleMatch>? = yahoo.search(text)
+    suspend fun search(text: String): List<TitleMatch>? = PriceUpdates.yahoo.search(text)
 
     suspend fun searchFunds(text: String): List<TitleMatch>? = fundSearch.search(text)
 
     /** Il prezzo di oggi in euro, per controllarlo prima di salvare. */
-    suspend fun priceInEuro(symbol: String): SourcePrice? = titles.latest(symbol)
+    suspend fun priceInEuro(symbol: String): SourcePrice? = PriceUpdates.titles.latest(symbol)
 
     fun showMonth(month: YearMonth) {
         _state.value = _state.value.copy(month = month, categoryFilter = null)

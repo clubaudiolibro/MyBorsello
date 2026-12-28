@@ -5,4 +5,10 @@
     <!-- l'icona dell'app -->
     <color name="icon_background">#E4572E</color>
     <color name="icon_foreground">#FFF1E0</color>
+    <!-- il widget: i colori chiari dell'icona -->
+    <color name="widget_track">#F3DDC5</color>
+    <color name="widget_ink">#0A1D22</color>
+    <color name="widget_off">#7D6553</color>
+    <color name="widget_gain">#17704A</color>
+    <color name="widget_loss">#B3122F</color>
 </resources>

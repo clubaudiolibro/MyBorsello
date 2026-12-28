@@ -6,7 +6,7 @@ import it.clubaudiolibro.myborsello.data.DriveBackup
 class MyBorselloApp : Application() {
     override fun onCreate() {
         super.onCreate()
-        // l'unico lavoro in background: il controllo giornaliero del backup
+        // il controllo giornaliero del backup; l'altro lavoro in background è del widget, solo se è sulla Home
         if (DriveBackup(this).enabled) DriveBackup.schedule(this)
     }
 }

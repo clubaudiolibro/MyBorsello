@@ -1,3 +1,3 @@
-1.1.6
+1.2.0
 
-Novità: nella pagina Investimenti un'icona filtro permette di scegliere quali tipi mostrare, uno o più insieme. Totale, guadagno, grafico ed elenco seguono la scelta.
+Novità: un widget 4x1 per la Home. Mostra la percentuale di guadagno degli investimenti, verde se positiva e rossa se negativa. Tre interruttori scelgono al volo tra fondi, Bitcoin e buoni, anche insieme. Il tasto + apre subito un nuovo movimento.
