@@ -161,6 +161,18 @@ def main():
     if any(n.get("text") == "Bitcoin" for n in nodes()):
         raise SystemExit("il filtro non nasconde gli altri investimenti")
 
+    # le due pagine che apre il widget, con l'app già aperta e da chiusa
+    adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity", "-a", f"{PKG}.NUOVO_MOVIMENTO")
+    find("Importo in euro")
+    adb("shell", "am", "force-stop", PKG)
+    adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity", "-a", f"{PKG}.INVESTIMENTI")
+    find("Patrimonio totale")
+    adb("shell", "am", "force-stop", PKG)
+    adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity", "-a", f"{PKG}.NUOVO_MOVIMENTO")
+    find("Importo in euro")
+    if "InvestmentWidget" not in adb("shell", "dumpsys", "appwidget"):
+        raise SystemExit("il widget non è nell'elenco del telefono")
+
     crashes = adb("logcat", "-d", "-b", "crash")
     if PKG in crashes:
         print(crashes)

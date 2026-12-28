@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">MyBorsello</string>
+    <string name="widget_name">Investimenti</string>
+    <string name="widget_description">La percentuale di guadagno, con un tasto per aggiungere un movimento.</string>
 </resources>

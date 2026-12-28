@@ -2,6 +2,7 @@ package it.clubaudiolibro.myborsello
 
 import android.app.KeyguardManager
 import android.content.Context
+import android.content.Intent
 import android.content.res.Configuration
 import android.hardware.biometrics.BiometricManager.Authenticators
 import android.hardware.biometrics.BiometricPrompt
@@ -14,6 +15,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import it.clubaudiolibro.myborsello.ui.AppRoot
+import it.clubaudiolibro.myborsello.ui.Routes
 import it.clubaudiolibro.myborsello.ui.theme.MyBorselloTheme
 import java.util.Locale
 
@@ -34,10 +36,25 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(false)
         val bars = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+        // non dopo una rotazione, né riaprendo l'app dalle recenti: lì il tocco sul widget è già servito
+        if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) openFromWidget(intent)
         setContent {
             MyBorselloTheme {
                 AppRoot(model, hasScreenLock = ::hasScreenLock, authenticate = ::authenticate)
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openFromWidget(intent)
+    }
+
+    /** L'attività è aperta anche alle altre app: si accettano solo le due pagine del widget. */
+    private fun openFromWidget(intent: Intent) {
+        when (intent.action) {
+            OPEN_NEW_MOVEMENT -> model.request(Routes.movement())
+            OPEN_INVESTMENTS -> model.request(Routes.INVESTMENTS)
         }
     }
 
@@ -67,5 +84,10 @@ class MainActivity : ComponentActivity() {
                     override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) = onSuccess()
                 },
             )
+    }
+
+    companion object {
+        const val OPEN_NEW_MOVEMENT = "it.clubaudiolibro.myborsello.NUOVO_MOVIMENTO"
+        const val OPEN_INVESTMENTS = "it.clubaudiolibro.myborsello.INVESTIMENTI"
     }
 }

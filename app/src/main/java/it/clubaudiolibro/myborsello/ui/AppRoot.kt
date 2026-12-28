@@ -133,6 +133,18 @@ fun AppRoot(model: AppViewModel, hasScreenLock: () -> Boolean, authenticate: (()
                 composable("dettaglio/{id}", id) { InvestmentDetailScreen(model, state, nav, it.arguments!!.getLong("id")) }
                 composable("acquisto/{id}", id) { InvestmentEditScreen(model, state, nav, it.arguments!!.getLong("id")) }
             }
+            val requested by model.requested.collectAsStateWithLifecycle()
+            LaunchedEffect(requested) {
+                val target = requested ?: return@LaunchedEffect
+                model.request(null)
+                val current = nav.currentBackStackEntry
+                val writing = current?.destination?.route == "movimento/{id}" && current.arguments?.getLong("id") == 0L
+                when {
+                    target == Routes.INVESTMENTS -> nav.tab(target)
+                    // un movimento nuovo già aperto resta com'è, con quello che si stava scrivendo
+                    !writing -> nav.navigate(target)
+                }
+            }
             Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding()) {
                 SnackbarHost(snackbar) { Snackbar(it, shape = Marea.cardShape) }
                 if (route in tabs) {

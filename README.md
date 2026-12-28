@@ -15,6 +15,12 @@ I dati restano sul telefono; l'unico invio possibile è il backup facoltativo su
 Per aggiornare si fa allo stesso modo: l'app nuova si installa sopra la vecchia e i dati restano.
 **Non disinstallarla** prima di aggiornare, altrimenti i dati si cancellano.
 
+## Widget sulla Home
+
+Tieni premuto un punto vuoto della Home, tocca **Widget**, cerca **MyBorsello** e trascina il widget **Investimenti** (4x1).
+La percentuale è il guadagno sui soli tipi accesi tra fondi, Bitcoin e buoni; azioni e libretti non sono contati.
+I prezzi si aggiornano da soli ogni 6 ore circa.
+
 ## Backup su Google Drive (una volta sola)
 
 Google deve sapere che quest'app ha il permesso di scrivere sul tuo Drive. Si usa lo **stesso
@@ -54,6 +60,7 @@ la Action **Compila e verifica** esegue i test e prova l'APK su un telefono simu
 
 - `core/`: saldo, previsione, scadenze, buoni postali, prezzi, backup. Non dipende da Android.
 - `app/`: schermate (Jetpack Compose), database (Room), Drive, blocco con impronta.
+- Widget: `app/src/main/java/it/clubaudiolibro/myborsello/widget/`, regole in `core/` (`WidgetRules.kt`).
 - Colori, caratteri e forme: `app/src/main/java/it/clubaudiolibro/myborsello/ui/theme/Theme.kt`.
 - Ogni modifica al database richiede una migrazione (gli schemi stanno in `app/schemas/`).
 - Negli esempi e nei test ci sono solo dati inventati.

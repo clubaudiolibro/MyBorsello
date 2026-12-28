@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- l'anteprima nell'elenco dei widget, con una percentuale inventata -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingHorizontal="12dp">
+
+    <ImageView
+        android:id="@+id/widget_add"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="@drawable/widget_plus_background"
+        android:contentDescription="Nuovo movimento"
+        android:scaleType="center"
+        android:src="@drawable/widget_plus" />
+
+    <ImageView
+        android:id="@+id/widget_percent"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_marginHorizontal="8dp"
+        android:layout_weight="1"
+        android:scaleType="centerInside"
+        android:contentDescription="+15,2%"
+        android:src="@drawable/widget_preview_number" />
+
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="48dp"
+        android:background="@drawable/widget_track"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="4dp">
+
+        <ImageView
+            android:id="@+id/widget_fund"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="@drawable/widget_on"
+            android:contentDescription="Fondi"
+            android:scaleType="center"
+            android:src="@drawable/widget_fund" />
+
+        <ImageView
+            android:id="@+id/widget_bitcoin"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="@drawable/widget_on"
+            android:contentDescription="Bitcoin"
+            android:scaleType="center"
+            android:src="@drawable/widget_bitcoin" />
+
+        <ImageView
+            android:id="@+id/widget_bond"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="@drawable/widget_on"
+            android:contentDescription="Buoni"
+            android:scaleType="center"
+            android:src="@drawable/widget_bond" />
+    </LinearLayout>
+</LinearLayout>
